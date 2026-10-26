@@ -559,6 +559,7 @@ class _NotesCard extends StatefulWidget {
 
 class _NotesCardState extends State<_NotesCard> {
   final _controller = TextEditingController();
+  bool _showDone = false;
 
   @override
   void dispose() {
@@ -602,19 +603,36 @@ class _NotesCardState extends State<_NotesCard> {
             ),
           ),
           const SizedBox(height: JbSpace.m),
-          for (final n in data.sortedNotes)
-            NoteRow(
-              key: ValueKey(n.id),
-              note: n,
-              rank: data.rankOf(n),
-              expandable: true,
-              showTag: true,
-              onToggle: () => data.toggle(n),
-              onEdit: ({title, body}) =>
-                  data.updateNote(n, title: title, body: body),
-              onPin: () => data.togglePin(n),
-              onDelete: () => data.deleteNote(n),
+          for (final n in data.openNotes) _row(data, n),
+          if (data.openNotes.isEmpty)
+            Text('남은 할 일 없음', style: JbText.body.copyWith(color: c.textMuted)),
+          // 끝난 메모는 아래 접히는 칸으로 뺀다. 기본은 접힘
+          if (data.doneNotes case final done when done.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: JbSpace.m),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: () => setState(() => _showDone = !_showDone),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _showDone ? Icons.expand_more : Icons.chevron_right,
+                        size: 16,
+                        color: c.textMuted,
+                      ),
+                      Text(
+                        '완료 ${done.length}개',
+                        style: JbText.caption.copyWith(color: c.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
+            if (_showDone)
+              for (final n in done) _row(data, n),
+          ],
           if (data.lastDeleted case final gone?)
             Padding(
               padding: const EdgeInsets.only(top: JbSpace.s),
@@ -643,6 +661,18 @@ class _NotesCardState extends State<_NotesCard> {
       ),
     );
   }
+
+  Widget _row(SampleData data, Note n) => NoteRow(
+    key: ValueKey(n.id),
+    note: n,
+    rank: data.rankOf(n),
+    expandable: true,
+    showTag: true,
+    onToggle: () => data.toggle(n),
+    onEdit: ({title, body}) => data.updateNote(n, title: title, body: body),
+    onPin: () => data.togglePin(n),
+    onDelete: () => data.deleteNote(n),
+  );
 
   OutlineInputBorder _border(Color color) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(6),

@@ -329,6 +329,7 @@ class SampleData extends ChangeNotifier {
   }
 
   List<Note> get openNotes => sortedNotes.where((n) => !n.done).toList();
+  List<Note> get doneNotes => sortedNotes.where((n) => n.done).toList();
 
   // ── 다가오는 것, 브리핑 ───────────────────────────
 
