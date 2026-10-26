@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_board/data/models.dart';
 import 'package:just_board/data/sample_data.dart';
 import 'package:just_board/data/timetable.dart';
 
@@ -11,6 +12,44 @@ void main() {
     expect(mon.first.isClass, isTrue);
     expect(mon.last.isClass, isFalse);
     expect(data.eventsOn(DateTime(2026, 10, 29)), isEmpty); // 목요일 공강
+  });
+
+  test('구글 캘린더에도 있는 시간표는 한 번만', () {
+    final classes = Semester.eventsOn(DateTime(2026, 10, 26));
+    final google = [
+      // 구글은 UTC로 읽힌다
+      CalendarEvent(
+        start: DateTime.utc(2026, 10, 26, 0),
+        end: DateTime.utc(2026, 10, 26, 3),
+        title: '모바일앱개발',
+      ),
+      CalendarEvent(
+        start: DateTime.utc(2026, 10, 26, 12),
+        end: DateTime.utc(2026, 10, 26, 13),
+        title: 'UMC 회장단 회의',
+      ),
+      CalendarEvent(
+        start: DateTime.utc(2026, 10, 26, 5),
+        end: DateTime.utc(2026, 10, 26, 6),
+        title: '점심 약속',
+      ),
+    ];
+    final merged = mergeWithClasses(classes, google);
+    expect(merged.map((e) => e.title), ['모바일앱개발', 'UMC 회장단 회의', '점심 약속']);
+    expect(merged.map((e) => e.isClass), [true, false, false]);
+    expect(merged.first.location, isNotNull);
+
+    // 구글 기준: 구글에서 지운 수업(휴강)은 시간표에 있어도 안 보인다
+    final cancelled = google.skip(1).toList();
+    expect(mergeWithClasses(classes, cancelled).length, 3);
+    expect(
+      mergeWithClasses(
+        classes,
+        cancelled,
+        keepUnmatched: false,
+      ).map((e) => e.title),
+      ['UMC 회장단 회의', '점심 약속'],
+    );
   });
 
   test('학기 밖에는 시간표가 없다', () {

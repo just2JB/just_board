@@ -11,7 +11,9 @@ import '../data/sample_data.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import 'login_card.dart';
 import 'month_calendar.dart';
+import 'quick_add.dart';
 
 const _live = live;
 
@@ -34,33 +36,35 @@ class DashboardPage extends StatelessWidget {
           Expanded(
             child: ListenableBuilder(
               listenable: data,
-              builder: (context, _) => LayoutBuilder(
-                builder: (context, box) {
-                  final columns = box.maxWidth >= 900
-                      ? 3
-                      : box.maxWidth >= 600
-                      ? 2
-                      : 1;
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.all(JbSpace.l),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const _BriefingCard(),
-                        const SizedBox(height: JbSpace.l),
-                        _Columns(
-                          columns: columns,
-                          children: const [
-                            _ScheduleCard(),
-                            _NotesCard(),
-                            _CalendarAndDDay(),
-                          ],
-                        ),
-                      ],
+              builder: (context, _) => data.needsLogin
+                  ? const LoginCard()
+                  : LayoutBuilder(
+                      builder: (context, box) {
+                        final columns = box.maxWidth >= 900
+                            ? 3
+                            : box.maxWidth >= 600
+                            ? 2
+                            : 1;
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.all(JbSpace.l),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const _BriefingCard(),
+                              const SizedBox(height: JbSpace.l),
+                              _Columns(
+                                columns: columns,
+                                children: const [
+                                  _ScheduleCard(),
+                                  _NotesCard(),
+                                  _CalendarAndDDay(),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
             ),
           ),
         ],
@@ -99,6 +103,22 @@ class _TitleBar extends StatelessWidget {
                           style: JbText.caption.copyWith(color: c.textMuted),
                         ),
                       ),
+                      // 서버에 못 보냈으면 주황 점. 마우스 올리면 이유
+                      _live((context) {
+                        final err = SampleData.instance.syncError;
+                        if (err == null) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(right: JbSpace.m),
+                          child: Tooltip(
+                            message: err,
+                            child: Icon(
+                              Icons.cloud_off,
+                              size: 14,
+                              color: c.warning,
+                            ),
+                          ),
+                        );
+                      }),
                       // 좁은 창에서는 검색 칸을 숨긴다
                       if (box.maxWidth >= 520)
                         GestureDetector(
@@ -252,7 +272,13 @@ class _BriefingCard extends StatelessWidget {
         children: [
           Text('아침 브리핑', style: JbText.caption.copyWith(color: c.textMuted)),
           const SizedBox(height: JbSpace.xs),
-          Text(b.summary, style: JbText.body),
+          if (b.isEmpty)
+            Text(
+              '오늘 브리핑은 아직 없어. 매일 아침 7시에 와.',
+              style: JbText.body.copyWith(color: c.textMuted),
+            )
+          else
+            Text(b.summary, style: JbText.body),
           if (b.priorities.isNotEmpty) ...[
             const SizedBox(height: JbSpace.s),
             Wrap(
@@ -363,6 +389,23 @@ class _ScheduleCard extends StatelessWidget {
                 ),
               ),
             ),
+          if (data.calendarConfigured && !data.calendarConnected)
+            Padding(
+              padding: const EdgeInsets.only(bottom: JbSpace.s),
+              child: OutlinedButton.icon(
+                onPressed: data.connectCalendar,
+                icon: Icon(Icons.event, size: 14, color: c.accent),
+                label: Text(
+                  '구글 캘린더 연결',
+                  style: JbText.caption.copyWith(color: c.text),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: c.divider),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ),
+          if (data.canQuickAdd) const QuickAdd(key: ValueKey('quick-add')),
           if (events.isEmpty)
             Text('일정 없음', style: JbText.body.copyWith(color: c.textMuted)),
           for (final e in events)
@@ -424,7 +467,7 @@ class _EventRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final past = !dim && event.end.isBefore(DateTime.now());
+    final past = !dim && !event.allDay && event.end.isBefore(DateTime.now());
     final color = (past || dim) ? c.textMuted : c.text;
 
     return Padding(
@@ -462,7 +505,9 @@ class _EventRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${hhmm(event.start)}  ${event.title}',
+                    event.allDay
+                        ? '종일  ${event.title}'
+                        : '${hhmm(event.start)}  ${event.title}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: JbText.body.copyWith(
@@ -470,10 +515,10 @@ class _EventRow extends StatelessWidget {
                       fontWeight: isNext ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
-                  if (event.isClass && !dim)
+                  if ((event.isClass || event.location != null) && !dim)
                     Text(
                       [
-                        '수업',
+                        if (event.isClass) '수업',
                         if (event.location != null) event.location!,
                         '~${hhmm(event.end)}',
                       ].join(' · '),
@@ -514,6 +559,7 @@ class _NotesCard extends StatefulWidget {
 
 class _NotesCardState extends State<_NotesCard> {
   final _controller = TextEditingController();
+  bool _showDone = false;
 
   @override
   void dispose() {
@@ -557,19 +603,36 @@ class _NotesCardState extends State<_NotesCard> {
             ),
           ),
           const SizedBox(height: JbSpace.m),
-          for (final n in data.sortedNotes)
-            NoteRow(
-              key: ValueKey(n.id),
-              note: n,
-              rank: data.rankOf(n),
-              expandable: true,
-              showTag: true,
-              onToggle: () => data.toggle(n),
-              onEdit: ({title, body}) =>
-                  data.updateNote(n, title: title, body: body),
-              onPin: () => data.togglePin(n),
-              onDelete: () => data.deleteNote(n),
+          for (final n in data.openNotes) _row(data, n),
+          if (data.openNotes.isEmpty)
+            Text('남은 할 일 없음', style: JbText.body.copyWith(color: c.textMuted)),
+          // 끝난 메모는 아래 접히는 칸으로 뺀다. 기본은 접힘
+          if (data.doneNotes case final done when done.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: JbSpace.m),
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  onTap: () => setState(() => _showDone = !_showDone),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _showDone ? Icons.expand_more : Icons.chevron_right,
+                        size: 16,
+                        color: c.textMuted,
+                      ),
+                      Text(
+                        '완료 ${done.length}개',
+                        style: JbText.caption.copyWith(color: c.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
+            if (_showDone)
+              for (final n in done) _row(data, n),
+          ],
           if (data.lastDeleted case final gone?)
             Padding(
               padding: const EdgeInsets.only(top: JbSpace.s),
@@ -598,6 +661,18 @@ class _NotesCardState extends State<_NotesCard> {
       ),
     );
   }
+
+  Widget _row(SampleData data, Note n) => NoteRow(
+    key: ValueKey(n.id),
+    note: n,
+    rank: data.rankOf(n),
+    expandable: true,
+    showTag: true,
+    onToggle: () => data.toggle(n),
+    onEdit: ({title, body}) => data.updateNote(n, title: title, body: body),
+    onPin: () => data.togglePin(n),
+    onDelete: () => data.deleteNote(n),
+  );
 
   OutlineInputBorder _border(Color color) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(6),
