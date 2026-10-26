@@ -64,6 +64,11 @@ class Priority {
 
 class Briefing {
   const Briefing({required this.summary, this.priorities = const []});
+
+  /// 아직 오늘 브리핑이 없을 때 (에이전트는 매일 7시에 쓴다)
+  static const empty = Briefing(summary: '');
+  bool get isEmpty => summary.isEmpty;
+
   final String summary;
   final List<Priority> priorities;
 }

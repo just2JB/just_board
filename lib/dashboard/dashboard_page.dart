@@ -11,6 +11,7 @@ import '../data/sample_data.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import 'login_card.dart';
 import 'month_calendar.dart';
 
 const _live = live;
@@ -34,33 +35,35 @@ class DashboardPage extends StatelessWidget {
           Expanded(
             child: ListenableBuilder(
               listenable: data,
-              builder: (context, _) => LayoutBuilder(
-                builder: (context, box) {
-                  final columns = box.maxWidth >= 900
-                      ? 3
-                      : box.maxWidth >= 600
-                      ? 2
-                      : 1;
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.all(JbSpace.l),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const _BriefingCard(),
-                        const SizedBox(height: JbSpace.l),
-                        _Columns(
-                          columns: columns,
-                          children: const [
-                            _ScheduleCard(),
-                            _NotesCard(),
-                            _CalendarAndDDay(),
-                          ],
-                        ),
-                      ],
+              builder: (context, _) => data.needsLogin
+                  ? const LoginCard()
+                  : LayoutBuilder(
+                      builder: (context, box) {
+                        final columns = box.maxWidth >= 900
+                            ? 3
+                            : box.maxWidth >= 600
+                            ? 2
+                            : 1;
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.all(JbSpace.l),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const _BriefingCard(),
+                              const SizedBox(height: JbSpace.l),
+                              _Columns(
+                                columns: columns,
+                                children: const [
+                                  _ScheduleCard(),
+                                  _NotesCard(),
+                                  _CalendarAndDDay(),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
             ),
           ),
         ],
@@ -99,6 +102,22 @@ class _TitleBar extends StatelessWidget {
                           style: JbText.caption.copyWith(color: c.textMuted),
                         ),
                       ),
+                      // 서버에 못 보냈으면 주황 점. 마우스 올리면 이유
+                      _live((context) {
+                        final err = SampleData.instance.syncError;
+                        if (err == null) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(right: JbSpace.m),
+                          child: Tooltip(
+                            message: err,
+                            child: Icon(
+                              Icons.cloud_off,
+                              size: 14,
+                              color: c.warning,
+                            ),
+                          ),
+                        );
+                      }),
                       // 좁은 창에서는 검색 칸을 숨긴다
                       if (box.maxWidth >= 520)
                         GestureDetector(
@@ -252,7 +271,13 @@ class _BriefingCard extends StatelessWidget {
         children: [
           Text('아침 브리핑', style: JbText.caption.copyWith(color: c.textMuted)),
           const SizedBox(height: JbSpace.xs),
-          Text(b.summary, style: JbText.body),
+          if (b.isEmpty)
+            Text(
+              '오늘 브리핑은 아직 없어. 매일 아침 7시에 와.',
+              style: JbText.body.copyWith(color: c.textMuted),
+            )
+          else
+            Text(b.summary, style: JbText.body),
           if (b.priorities.isNotEmpty) ...[
             const SizedBox(height: JbSpace.s),
             Wrap(

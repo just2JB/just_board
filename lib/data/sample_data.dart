@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'models.dart';
+import 'remote.dart';
 import 'timetable.dart';
 
-/// 2단계용 예시 데이터. 3단계에서 Supabase와 구글 캘린더로 바꾼다.
+/// 앱 데이터 한 곳. 로그인하면 메모, 브리핑, 다가오는 것은 Supabase에서 오고,
+/// 키가 없으면(테스트) 아래 예시 데이터로 돈다. 일정은 구글 캘린더 연결 전까지 시간표만.
 class SampleData extends ChangeNotifier {
   SampleData._();
   static final instance = SampleData._();
@@ -51,12 +53,17 @@ class SampleData extends ChangeNotifier {
   @visibleForTesting
   void tick() {
     final now = today;
-    if (now != _clockDay) {
+    final newDay = now != _clockDay;
+    if (newDay) {
       if (selectedDay == _clockDay) selectedDay = now;
       _clockDay = now;
     }
+    // 15분마다, 그리고 날짜가 바뀌면 서버에서 다시 받는다 (아침 브리핑 포함)
+    if (++_ticks % 15 == 0 || newDay) loadRemote();
     notifyListeners();
   }
+
+  int _ticks = 0;
 
   void selectDay(DateTime day) {
     selectedDay = dateOnly(day);
@@ -97,16 +104,96 @@ class SampleData extends ChangeNotifier {
     Note(id: 'n5', title: '데이터베이스 시험', tag: '학교', done: true),
   ];
 
+  // ── Supabase 동기화 ──────────────────────────────
+  // 로그인했으면 Supabase가 원본이고, 아니면 위 예시 데이터로 돈다.
+  // 바꾸는 건 화면에 먼저 넣고 서버에는 뒤에서 보낸다.
+
+  bool get usingRemote => Remote.signedIn;
+
+  /// 키는 있는데 로그인 전이면 true. 대시보드가 로그인 화면을 띄운다.
+  bool get needsLogin => Remote.configured && !Remote.signedIn;
+
+  /// 마지막 동기화 실패 이유. 성공하면 지운다.
+  String? syncError;
+
+  Future<void> start() async {
+    await Remote.init();
+    if (needsLogin) {
+      _clearPersonal();
+    } else if (usingRemote) {
+      await loadRemote();
+    }
+    notifyListeners();
+  }
+
+  Future<void> signIn(String email, String password) async {
+    await Remote.signIn(email, password);
+    await loadRemote();
+  }
+
+  Future<void> signOut() async {
+    await Remote.signOut();
+    _clearPersonal();
+    notifyListeners();
+  }
+
+  void _clearPersonal() {
+    notes.clear();
+    ddays.clear();
+    briefing = Briefing.empty;
+  }
+
+  Future<void> loadRemote() async {
+    if (!usingRemote) return;
+    try {
+      final results = await Future.wait([
+        Remote.fetchNotes(),
+        Remote.fetchReminders(),
+        Remote.fetchBriefing(today),
+      ]);
+      notes
+        ..clear()
+        ..addAll(results[0] as List<Note>);
+      ddays
+        ..clear()
+        ..addAll(results[1] as List<DDay>);
+      briefing = (results[2] as Briefing?) ?? Briefing.empty;
+      syncError = null;
+    } catch (e) {
+      syncError = '불러오기 실패: $e';
+    }
+    notifyListeners();
+  }
+
+  void _push(Future<void> Function() op) {
+    if (!usingRemote) return;
+    op().then(
+      (_) {
+        if (syncError != null) {
+          syncError = null;
+          notifyListeners();
+        }
+      },
+      onError: (Object e) {
+        syncError = '저장 실패: $e';
+        notifyListeners();
+      },
+    );
+  }
+
   void toggle(Note note) {
     note.done = !note.done;
     notifyListeners();
+    _push(() => Remote.updateNote(note));
   }
 
   void addNote(String title) {
     final t = title.trim();
     if (t.isEmpty) return;
-    notes.insert(0, Note(id: 'n${_nextId++}', title: t));
+    final n = Note(id: usingRemote ? newId() : 'n${_nextId++}', title: t);
+    notes.insert(0, n);
     notifyListeners();
+    _push(() => Remote.insertNote(n));
   }
 
   /// 제목이나 내용을 고친다. 빈 제목은 받지 않는다.
@@ -115,11 +202,13 @@ class SampleData extends ChangeNotifier {
     if (t != null && t.isNotEmpty) note.title = t;
     if (body != null) note.body = body.trimRight();
     notifyListeners();
+    _push(() => Remote.updateNote(note));
   }
 
   void togglePin(Note note) {
     note.pinned = !note.pinned;
     notifyListeners();
+    _push(() => Remote.updateNote(note));
   }
 
   /// 마지막으로 지운 메모. 몇 초 동안 되돌릴 수 있다.
@@ -131,6 +220,7 @@ class SampleData extends ChangeNotifier {
     _lastDeletedIndex = notes.indexOf(note);
     if (_lastDeletedIndex < 0) return;
     notes.removeAt(_lastDeletedIndex);
+    _push(() => Remote.setDeleted(note.id, deleted: true));
     lastDeleted = note;
     _undoTimer?.cancel();
     _undoTimer = Timer(const Duration(seconds: 6), () {
@@ -144,6 +234,7 @@ class SampleData extends ChangeNotifier {
     final n = lastDeleted;
     if (n == null) return;
     notes.insert(_lastDeletedIndex.clamp(0, notes.length), n);
+    _push(() => Remote.setDeleted(n.id, deleted: false));
     lastDeleted = null;
     _undoTimer?.cancel();
     notifyListeners();
@@ -179,7 +270,7 @@ class SampleData extends ChangeNotifier {
 
   bool isDDay(DateTime day) => ddays.any((d) => dateOnly(d.date) == day);
 
-  final Briefing briefing = const Briefing(
+  Briefing briefing = const Briefing(
     summary: '오후가 비어 있어. 21시 회의 전에 공지부터 끝내자 · 1100일 D-7',
     priorities: [
       Priority(noteId: 'n1', reason: '21시 회의 전'),

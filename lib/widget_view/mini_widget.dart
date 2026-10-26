@@ -54,7 +54,9 @@ class MiniWidget extends StatelessWidget {
                   _ddayLine(context, data),
                   const SizedBox(height: JbSpace.s),
                   Text(
-                    '브리핑: ${data.briefing.summary}',
+                    data.briefing.isEmpty
+                        ? '브리핑: 아침 7시에 와'
+                        : '브리핑: ${data.briefing.summary}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: JbText.caption.copyWith(color: c.textMuted),
@@ -76,6 +78,11 @@ class MiniWidget extends StatelessWidget {
   /// 추천 순서대로 3개
   List<Widget> _notes(BuildContext context, SampleData data) {
     final open = data.openNotes;
+    final muted = JbText.caption.copyWith(color: context.colors.textMuted);
+    if (data.needsLogin) {
+      return [Text('대시보드(Ctrl+D)에서 로그인해줘', style: muted)];
+    }
+    if (open.isEmpty) return [Text('남은 할 일 없음', style: muted)];
     return [
       for (final n in open.take(3))
         NoteRow(note: n, rank: data.rankOf(n), onToggle: () => data.toggle(n)),
