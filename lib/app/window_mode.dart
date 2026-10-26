@@ -5,8 +5,8 @@ import 'package:window_manager/window_manager.dart';
 /// 창을 두 개 띄우는 것보다 메모리를 훨씬 덜 쓴다.
 enum ViewMode {
   widgetS(Size(220, 76)),
-  widgetM(Size(260, 212)),
-  widgetL(Size(300, 368)),
+  widgetM(Size(260, 276)),
+  widgetL(Size(320, 540)),
   dashboard(Size(1100, 720));
 
   const ViewMode(this.size);

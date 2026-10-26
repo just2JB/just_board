@@ -37,32 +37,41 @@ class MiniWidget extends StatelessWidget {
           ),
           child: ListenableBuilder(
             listenable: data,
-            builder: (context, _) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // const면 데이터가 바뀌어도 다시 안 그려진다.
-                // ignore: prefer_const_constructors
-                _NextEvent(),
-                if (mode != ViewMode.widgetS) ...[
-                  _divider(c),
-                  ..._notes(context, data),
+            // 넘치면 휠로 내려 본다 (마우스로 끌면 창이 움직인다)
+            builder: (context, _) => SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // const면 데이터가 바뀌어도 다시 안 그려진다.
+                  // ignore: prefer_const_constructors
+                  _NextEvent(),
+                  if (mode != ViewMode.widgetS)
+                    ..._laterToday(
+                      context,
+                      data,
+                      mode == ViewMode.widgetL ? 5 : 2,
+                    ),
+                  if (mode != ViewMode.widgetS) ...[
+                    _divider(c),
+                    ..._notes(context, data, mode == ViewMode.widgetL ? 7 : 4),
+                  ],
+                  if (mode == ViewMode.widgetL) ...[
+                    _divider(c),
+                    _QuickMemo(onSubmit: data.addNote),
+                    const SizedBox(height: JbSpace.m),
+                    _ddayLine(context, data),
+                    const SizedBox(height: JbSpace.s),
+                    Text(
+                      data.briefing.isEmpty
+                          ? '브리핑: 아침 7시에 와'
+                          : '브리핑: ${data.briefing.summary}',
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: JbText.caption.copyWith(color: c.textMuted),
+                    ),
+                  ],
                 ],
-                if (mode == ViewMode.widgetL) ...[
-                  _divider(c),
-                  _QuickMemo(onSubmit: data.addNote),
-                  const SizedBox(height: JbSpace.m),
-                  _ddayLine(context, data),
-                  const SizedBox(height: JbSpace.s),
-                  Text(
-                    data.briefing.isEmpty
-                        ? '브리핑: 아침 7시에 와'
-                        : '브리핑: ${data.briefing.summary}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: JbText.caption.copyWith(color: c.textMuted),
-                  ),
-                ],
-              ],
+              ),
             ),
           ),
         ),
@@ -75,8 +84,45 @@ class MiniWidget extends StatelessWidget {
     child: Divider(height: 1, color: c.divider),
   );
 
-  /// 추천 순서대로 3개
-  List<Widget> _notes(BuildContext context, SampleData data) {
+  /// 다음 일정 뒤로 오늘 남은 일정 몇 개. 종일 일정은 맨 앞
+  List<Widget> _laterToday(BuildContext context, SampleData data, int max) {
+    final c = context.colors;
+    final now = DateTime.now();
+    final next = data.nextEvent;
+    final rest = data
+        .eventsOn(data.today)
+        .where(
+          (e) =>
+              e.allDay ||
+              (e.start.isAfter(now) && (next == null || !e.sameAs(next))),
+        )
+        .toList();
+    if (rest.isEmpty) return const [];
+    return [
+      const SizedBox(height: JbSpace.xs),
+      for (final e in rest.take(max))
+        Padding(
+          padding: const EdgeInsets.only(left: 16, top: 2),
+          child: Text(
+            '${e.allDay ? '종일' : hhmm(e.start)}  ${e.title}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: JbText.caption.copyWith(color: c.textMuted),
+          ),
+        ),
+      if (rest.length > max)
+        Padding(
+          padding: const EdgeInsets.only(left: 16, top: 2),
+          child: Text(
+            '+${rest.length - max}개 더',
+            style: JbText.caption.copyWith(color: c.textMuted, fontSize: 10.5),
+          ),
+        ),
+    ];
+  }
+
+  /// 추천 순서대로 [max]개
+  List<Widget> _notes(BuildContext context, SampleData data, int max) {
     final open = data.openNotes;
     final muted = JbText.caption.copyWith(color: context.colors.textMuted);
     if (data.needsLogin) {
@@ -84,13 +130,13 @@ class MiniWidget extends StatelessWidget {
     }
     if (open.isEmpty) return [Text('남은 할 일 없음', style: muted)];
     return [
-      for (final n in open.take(3))
+      for (final n in open.take(max))
         NoteRow(note: n, rank: data.rankOf(n), onToggle: () => data.toggle(n)),
-      if (open.length > 3)
+      if (open.length > max)
         Padding(
           padding: const EdgeInsets.only(top: JbSpace.xs),
           child: Text(
-            '+${open.length - 3}개 더',
+            '+${open.length - max}개 더',
             style: JbText.caption.copyWith(color: context.colors.textMuted),
           ),
         ),
@@ -99,7 +145,7 @@ class MiniWidget extends StatelessWidget {
 
   Widget _ddayLine(BuildContext context, SampleData data) {
     final today = DateTime.now();
-    final upcoming = data.ddays.where((d) => d.daysLeft(today) >= 0).take(2);
+    final upcoming = data.ddays.where((d) => d.daysLeft(today) >= 0).take(3);
     return Text.rich(
       TextSpan(
         children: [
