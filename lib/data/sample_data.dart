@@ -42,11 +42,15 @@ class SampleData extends ChangeNotifier {
     bool on(CalendarEvent e) => e.allDay
         ? !e.start.isAfter(d) && e.end.isAfter(d)
         : !e.start.isBefore(d) && e.start.isBefore(next);
-    return mergeWithClasses(Semester.eventsOn(d), _extra.where(on).toList())
-      ..sort((a, b) {
-        if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
-        return a.start.compareTo(b.start);
-      });
+    // 구글 캘린더를 연결하면 구글이 기준. 휴강으로 지운 수업은 앱에서도 사라진다
+    return mergeWithClasses(
+      Semester.eventsOn(d),
+      _extra.where(on).toList(),
+      keepUnmatched: !GoogleCalendar.connected,
+    )..sort((a, b) {
+      if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
+      return a.start.compareTo(b.start);
+    });
   }
 
   bool get calendarConfigured => GoogleCalendar.configured;
@@ -398,10 +402,12 @@ class SampleData extends ChangeNotifier {
 
 /// 시간표 수업이 구글 캘린더에도 있으면(같은 시작, 비슷한 이름) 한 번만 보여 준다.
 /// 구글 쪽을 쓰고 수업 표시와 강의실만 붙인다. 구글에서 고친 내용이 그대로 보이게.
+/// [keepUnmatched]가 false면 구글에 없는 시간표 수업은 뺀다.
 List<CalendarEvent> mergeWithClasses(
   List<CalendarEvent> classes,
-  List<CalendarEvent> extra,
-) {
+  List<CalendarEvent> extra, {
+  bool keepUnmatched = true,
+}) {
   String n(String s) => s.replaceAll(RegExp(r'\s'), '');
   bool same(CalendarEvent g, CalendarEvent c) {
     final x = n(g.title), y = n(c.title);
@@ -424,6 +430,6 @@ List<CalendarEvent> mergeWithClasses(
         )
       else
         g,
-    ...classes.where((c) => !extra.any((g) => same(g, c))),
+    if (keepUnmatched) ...classes.where((c) => !extra.any((g) => same(g, c))),
   ];
 }

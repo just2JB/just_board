@@ -38,6 +38,18 @@ void main() {
     expect(merged.map((e) => e.title), ['모바일앱개발', 'UMC 회장단 회의', '점심 약속']);
     expect(merged.map((e) => e.isClass), [true, false, false]);
     expect(merged.first.location, isNotNull);
+
+    // 구글 기준: 구글에서 지운 수업(휴강)은 시간표에 있어도 안 보인다
+    final cancelled = google.skip(1).toList();
+    expect(mergeWithClasses(classes, cancelled).length, 3);
+    expect(
+      mergeWithClasses(
+        classes,
+        cancelled,
+        keepUnmatched: false,
+      ).map((e) => e.title),
+      ['UMC 회장단 회의', '점심 약속'],
+    );
   });
 
   test('학기 밖에는 시간표가 없다', () {
