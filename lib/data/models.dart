@@ -1,22 +1,46 @@
 /// 화면에 보여 줄 데이터 모양.
 /// 지금은 예시 데이터로 채우고, 나중에 구글 캘린더와 Supabase로 바꾼다.
 class CalendarEvent {
-  const CalendarEvent({required this.start, required this.title});
+  const CalendarEvent({
+    required this.start,
+    required this.end,
+    required this.title,
+    this.location,
+    this.isClass = false,
+  });
+
   final DateTime start;
+  final DateTime end;
   final String title;
+  final String? location;
+
+  /// 시간표에서 자동으로 들어온 수업
+  final bool isClass;
+
+  /// 시간표 일정은 부를 때마다 새로 만들어져서, 같은 일정인지는 내용으로 비교한다
+  bool sameAs(CalendarEvent other) =>
+      start == other.start && title == other.title;
 }
 
-class TaskItem {
-  TaskItem({required this.title, required this.tag, this.done = false});
-  final String title;
-  final String tag; // 학교, 만취, UMC, 개인
+/// 할 일과 메모를 합친 것. 제목이 곧 할 일이고, 내용은 있어도 되고 없어도 된다.
+class Note {
+  Note({
+    required this.id,
+    required this.title,
+    this.body = '',
+    this.tag = '개인',
+    this.done = false,
+    this.pinned = false,
+  });
+
+  final String id;
+  String title;
+  String body;
+  String tag; // 학교, 만취, UMC, 개인
   bool done;
-}
+  bool pinned;
 
-class Memo {
-  const Memo({required this.text, this.pinned = false});
-  final String text;
-  final bool pinned;
+  bool get hasBody => body.trim().isNotEmpty;
 }
 
 class DDay {
@@ -31,7 +55,15 @@ class DDay {
   }
 }
 
+/// 에이전트가 정한 오늘의 처리 순서 한 칸
+class Priority {
+  const Priority({required this.noteId, required this.reason});
+  final String noteId;
+  final String reason;
+}
+
 class Briefing {
-  const Briefing({required this.summary});
+  const Briefing({required this.summary, this.priorities = const []});
   final String summary;
+  final List<Priority> priorities;
 }

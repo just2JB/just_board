@@ -8,6 +8,13 @@ String hhmm(DateTime t) => '${two(t.hour)}:${two(t.minute)}';
 String koreanDate(DateTime d) =>
     '${d.month}월 ${d.day}일 ${_weekdays[d.weekday - 1]}요일';
 
+/// 10.26 월
+String shortDate(DateTime d) =>
+    '${d.month}.${two(d.day)} ${_weekdays[d.weekday - 1]}';
+
+/// 월, 화, 수 …
+String weekdayName(DateTime d) => _weekdays[d.weekday - 1];
+
 /// 25분 뒤, 3시간 뒤
 String timeUntil(DateTime target, DateTime now) {
   final m = target.difference(now).inMinutes;

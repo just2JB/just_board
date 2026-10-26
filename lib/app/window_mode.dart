@@ -6,7 +6,7 @@ import 'package:window_manager/window_manager.dart';
 enum ViewMode {
   widgetS(Size(220, 76)),
   widgetM(Size(260, 212)),
-  widgetL(Size(300, 340)),
+  widgetL(Size(300, 368)),
   dashboard(Size(1100, 720));
 
   const ViewMode(this.size);

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../dashboard/dashboard_page.dart';
+import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import '../widget_view/mini_widget.dart';
@@ -64,6 +65,9 @@ class _ShellState extends State<_Shell> with WindowListener {
             _window.setMode(ViewMode.widgetL),
         const SingleActivator(LogicalKeyboardKey.keyD, control: true):
             _window.toggleDashboard,
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
+          if (_window.value == ViewMode.dashboard) showSearchDialog(context);
+        },
       },
       child: Focus(
         autofocus: true,

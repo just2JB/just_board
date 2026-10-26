@@ -3,13 +3,13 @@ import 'package:window_manager/window_manager.dart';
 
 import '../app/window_mode.dart';
 import '../common/format.dart';
-import '../common/task_row.dart';
+import '../common/note_row.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
 /// 바탕화면에 떠 있는 미니 위젯.
-/// 크기가 커져도 위쪽 순서(다음 일정 → 할 일 → 메모, D-day, 브리핑)는 그대로다.
+/// 크기가 커져도 위쪽 순서(다음 일정 → 추천 순서대로 메모 → 메모 입력, D-day, 브리핑)는 그대로다.
 class MiniWidget extends StatelessWidget {
   const MiniWidget({super.key, required this.mode});
 
@@ -40,11 +40,16 @@ class MiniWidget extends StatelessWidget {
             builder: (context, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const _NextEvent(),
-                if (mode != ViewMode.widgetS) ...[_divider(c), ..._tasks(data)],
+                // const면 데이터가 바뀌어도 다시 안 그려진다.
+                // ignore: prefer_const_constructors
+                _NextEvent(),
+                if (mode != ViewMode.widgetS) ...[
+                  _divider(c),
+                  ..._notes(context, data),
+                ],
                 if (mode == ViewMode.widgetL) ...[
                   _divider(c),
-                  const _QuickMemo(),
+                  _QuickMemo(onSubmit: data.addNote),
                   const SizedBox(height: JbSpace.m),
                   _ddayLine(context, data),
                   const SizedBox(height: JbSpace.s),
@@ -68,19 +73,18 @@ class MiniWidget extends StatelessWidget {
     child: Divider(height: 1, color: c.divider),
   );
 
-  List<Widget> _tasks(SampleData data) {
-    final open = data.openTasks;
+  /// 추천 순서대로 3개
+  List<Widget> _notes(BuildContext context, SampleData data) {
+    final open = data.openNotes;
     return [
-      for (final t in open.take(3))
-        TaskRow(task: t, onToggle: () => data.toggle(t), showTag: false),
+      for (final n in open.take(3))
+        NoteRow(note: n, rank: data.rankOf(n), onToggle: () => data.toggle(n)),
       if (open.length > 3)
-        Builder(
-          builder: (context) => Padding(
-            padding: const EdgeInsets.only(top: JbSpace.xs),
-            child: Text(
-              '+${open.length - 3}개 더',
-              style: JbText.caption.copyWith(color: context.colors.textMuted),
-            ),
+        Padding(
+          padding: const EdgeInsets.only(top: JbSpace.xs),
+          child: Text(
+            '+${open.length - 3}개 더',
+            style: JbText.caption.copyWith(color: context.colors.textMuted),
           ),
         ),
     ];
@@ -112,6 +116,7 @@ class _NextEvent extends StatelessWidget {
     final c = context.colors;
     final next = SampleData.instance.nextEvent;
     final now = DateTime.now();
+    final ongoing = next != null && next.start.isBefore(now);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -142,7 +147,12 @@ class _NextEvent extends StatelessWidget {
               ),
               if (next != null)
                 Text(
-                  timeUntil(next.start, now),
+                  [
+                    ongoing ? '진행 중' : timeUntil(next.start, now),
+                    if (next.location != null) next.location!,
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: JbText.caption.copyWith(color: c.textMuted),
                 ),
             ],
@@ -153,8 +163,23 @@ class _NextEvent extends StatelessWidget {
   }
 }
 
-class _QuickMemo extends StatelessWidget {
-  const _QuickMemo();
+class _QuickMemo extends StatefulWidget {
+  const _QuickMemo({required this.onSubmit});
+
+  final ValueChanged<String> onSubmit;
+
+  @override
+  State<_QuickMemo> createState() => _QuickMemoState();
+}
+
+class _QuickMemoState extends State<_QuickMemo> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -162,10 +187,11 @@ class _QuickMemo extends StatelessWidget {
     return SizedBox(
       height: 30,
       child: TextField(
+        controller: _controller,
         style: JbText.caption,
         cursorColor: c.accent,
         decoration: InputDecoration(
-          hintText: '+ 빠른 메모',
+          hintText: '+ 새 메모',
           hintStyle: JbText.caption.copyWith(color: c.textMuted),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
@@ -175,8 +201,10 @@ class _QuickMemo extends StatelessWidget {
           enabledBorder: _border(c.divider),
           focusedBorder: _border(c.accent),
         ),
-        // 저장은 3단계에서 DB와 연결
-        onSubmitted: (_) {},
+        onSubmitted: (text) {
+          widget.onSubmit(text);
+          _controller.clear();
+        },
       ),
     );
   }

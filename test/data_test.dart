@@ -1,0 +1,43 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:just_board/data/sample_data.dart';
+import 'package:just_board/data/timetable.dart';
+
+void main() {
+  final data = SampleData.instance;
+
+  test('시간표가 요일마다 일정에 들어간다', () {
+    final mon = data.eventsOn(DateTime(2026, 10, 26));
+    expect(mon.map((e) => e.title), ['모바일앱개발', 'UMC 회장단 회의']);
+    expect(mon.first.isClass, isTrue);
+    expect(mon.last.isClass, isFalse);
+    expect(data.eventsOn(DateTime(2026, 10, 29)), isEmpty); // 목요일 공강
+  });
+
+  test('학기 밖에는 시간표가 없다', () {
+    expect(Semester.eventsOn(DateTime(2027, 1, 4)), isEmpty);
+  });
+
+  test('한 번만 있는 일정도 시간 순으로 섞인다', () {
+    final tue = data.eventsOn(DateTime(2026, 11, 17));
+    expect(tue.map((e) => e.title), ['인간공학과실습', '데이터베이스', '만취 정기 회의']);
+  });
+
+  test('메모는 추천 순위 → 나머지 → 끝난 것 순서', () {
+    final titles = data.sortedNotes.map((n) => n.title).toList();
+    expect(titles.take(3), ['UMC 공지 쓰기', '만취 회의 안건', '알고리즘 복습']);
+    expect(titles.last, '데이터베이스 시험');
+  });
+
+  test('메모 내용 유무', () {
+    expect(data.noteById('n2')!.hasBody, isTrue);
+    expect(data.noteById('n3')!.hasBody, isFalse);
+  });
+
+  test('검색: 메모 내용과 일정 강의실까지 찾는다', () {
+    expect(data.searchNotes('회비').map((n) => n.title), ['만취 회의 안건']);
+    final rooms = data.searchEvents('409');
+    expect(rooms, isNotEmpty);
+    expect(rooms.every((e) => e.location!.contains('409')), isTrue);
+    expect(data.searchEvents('   '), isEmpty);
+  });
+}

@@ -2,13 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../app/window_mode.dart';
+import '../common/dash_card.dart';
 import '../common/format.dart';
-import '../common/task_row.dart';
+import '../common/live.dart';
+import '../common/note_row.dart';
+import '../data/models.dart';
 import '../data/sample_data.dart';
+import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import 'month_calendar.dart';
 
-/// 하루를 한 화면에: 브리핑이 맨 위, 그 아래 일정 · 할 일 · 메모와 D-day.
+const _live = live;
+
+/// 브리핑과 추천 순서(뭐부터) → 일정(언제) → 메모(뭐를) → 달력과 D-day(앞으로).
 /// 창이 좁아지면 3단 → 2단 → 1단으로 바뀐다.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -39,14 +46,14 @@ class DashboardPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _BriefingCard(text: data.briefing.summary),
+                        const _BriefingCard(),
                         const SizedBox(height: JbSpace.l),
                         _Columns(
                           columns: columns,
                           children: const [
                             _ScheduleCard(),
-                            _TasksCard(),
-                            _MemoAndDDay(),
+                            _NotesCard(),
+                            _CalendarAndDDay(),
                           ],
                         ),
                       ],
@@ -94,19 +101,24 @@ class _TitleBar extends StatelessWidget {
                       ),
                       // 좁은 창에서는 검색 칸을 숨긴다
                       if (box.maxWidth >= 520)
-                        Container(
-                          width: 136,
-                          height: 26,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            border: Border.all(color: c.divider),
-                            borderRadius: BorderRadius.circular(
-                              JbRadius.button,
+                        GestureDetector(
+                          onTap: () => showSearchDialog(context),
+                          child: Container(
+                            width: 136,
+                            height: 26,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              border: Border.all(color: c.divider),
+                              borderRadius: BorderRadius.circular(
+                                JbRadius.button,
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            'Ctrl+K 검색',
-                            style: JbText.caption.copyWith(color: c.textMuted),
+                            child: Text(
+                              'Ctrl+K 검색',
+                              style: JbText.caption.copyWith(
+                                color: c.textMuted,
+                              ),
+                            ),
                           ),
                         ),
                     ],
@@ -161,12 +173,16 @@ class _Columns extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (columns == 1) {
-      return Column(children: _spaced(children, vertical: true));
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: _spaced(children, vertical: true),
+      );
     }
     // 2단일 때는 마지막 카드를 아래로 내린다
     final top = children.take(columns).toList();
     final rest = children.skip(columns).toList();
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         IntrinsicHeight(
           child: Row(
@@ -193,42 +209,17 @@ class _Columns extends StatelessWidget {
   ];
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(JbSpace.l),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(JbRadius.card),
-        border: Border.all(color: c.divider),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: JbText.cardTitle),
-          const SizedBox(height: JbSpace.m),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
 class _BriefingCard extends StatelessWidget {
-  const _BriefingCard({required this.text});
-
-  final String text;
+  const _BriefingCard();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _live(_build);
+
+  Widget _build(BuildContext context) {
     final c = context.colors;
+    final data = SampleData.instance;
+    final b = data.briefing;
+
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: JbSpace.l,
@@ -244,7 +235,64 @@ class _BriefingCard extends StatelessWidget {
         children: [
           const Text('아침 브리핑', style: JbText.cardTitle),
           const SizedBox(height: JbSpace.xs),
-          Text(text, style: JbText.body),
+          Text(b.summary, style: JbText.body),
+          if (b.priorities.isNotEmpty) ...[
+            const SizedBox(height: JbSpace.m),
+            Wrap(
+              spacing: JbSpace.s,
+              runSpacing: JbSpace.s,
+              children: [
+                for (final (i, p) in b.priorities.indexed)
+                  _PriorityChip(
+                    rank: i + 1,
+                    note: data.noteById(p.noteId),
+                    reason: p.reason,
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PriorityChip extends StatelessWidget {
+  const _PriorityChip({
+    required this.rank,
+    required this.note,
+    required this.reason,
+  });
+
+  final int rank;
+  final Note? note;
+  final String reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final done = note?.done ?? false;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: JbSpace.m,
+        vertical: JbSpace.s - 2,
+      ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(JbRadius.button),
+        border: Border.all(color: rank == 1 && !done ? c.accent : c.divider),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          RankBadge(rank: rank),
+          const SizedBox(width: JbSpace.s),
+          Text(
+            '${note?.title ?? '(지워진 메모)'} · $reason',
+            style: JbText.caption.copyWith(
+              color: done ? c.textMuted : c.text,
+              decoration: done ? TextDecoration.lineThrough : null,
+            ),
+          ),
         ],
       ),
     );
@@ -255,86 +303,268 @@ class _ScheduleCard extends StatelessWidget {
   const _ScheduleCard();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _live(_build);
+
+  Widget _build(BuildContext context) {
     final c = context.colors;
     final data = SampleData.instance;
-    final now = DateTime.now();
-    final next = data.nextEvent;
+    final day = data.selectedDay;
+    final events = data.eventsOn(day);
+    final next = data.isViewingToday ? data.nextEvent : null;
+    final tomorrow = DateTime(day.year, day.month, day.day + 1);
 
-    return _Card(
-      title: '오늘 일정',
+    return DashCard(
+      header: Row(
+        children: [
+          _NavButton(icon: Icons.chevron_left, onTap: () => data.shiftDay(-1)),
+          Expanded(
+            child: Text(
+              data.isViewingToday ? '오늘 · ${shortDate(day)}' : shortDate(day),
+              textAlign: TextAlign.center,
+              style: JbText.cardTitle,
+            ),
+          ),
+          _NavButton(icon: Icons.chevron_right, onTap: () => data.shiftDay(1)),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final e in data.todayEvents)
+          if (!data.isViewingToday)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: JbSpace.xs),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 12,
-                    child: e == next
-                        ? Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: c.accent,
-                              shape: BoxShape.circle,
-                            ),
-                          )
-                        : null,
+              padding: const EdgeInsets.only(bottom: JbSpace.s),
+              child: GestureDetector(
+                onTap: () => data.selectDay(data.today),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: Text(
+                    '← 오늘로',
+                    style: JbText.caption.copyWith(color: c.accent),
                   ),
+                ),
+              ),
+            ),
+          if (events.isEmpty)
+            Text('일정 없음', style: JbText.body.copyWith(color: c.textMuted)),
+          for (final e in events)
+            _EventRow(event: e, isNext: next != null && e.sameAs(next)),
+          if (data.isViewingToday) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: JbSpace.m),
+              child: Divider(height: 1, color: c.divider),
+            ),
+            Text(
+              '내일 (${weekdayName(tomorrow)}) 미리보기',
+              style: JbText.caption.copyWith(
+                color: c.textMuted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: JbSpace.xs),
+            for (final e in data.eventsOn(tomorrow).take(3))
+              _EventRow(event: e, isNext: false, dim: true),
+            if (data.eventsOn(tomorrow).isEmpty)
+              Text('일정 없음', style: JbText.caption.copyWith(color: c.textMuted)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _NavButton extends StatelessWidget {
+  const _NavButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Icon(icon, size: 18, color: context.colors.textMuted),
+      ),
+    );
+  }
+}
+
+/// 일정 한 줄. 수업은 왼쪽 세로줄 + 강의실, 다음 일정은 보라 점.
+class _EventRow extends StatelessWidget {
+  const _EventRow({
+    required this.event,
+    required this.isNext,
+    this.dim = false,
+  });
+
+  final CalendarEvent event;
+  final bool isNext;
+  final bool dim;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final past = !dim && event.end.isBefore(DateTime.now());
+    final color = (past || dim) ? c.textMuted : c.text;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: JbSpace.xs),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 12,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: event.isClass
+                    ? Container(
+                        width: 3,
+                        decoration: BoxDecoration(
+                          color: c.textMuted,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      )
+                    : isNext
+                    ? Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: c.accent,
+                          shape: BoxShape.circle,
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    '${hhmm(e.start)}  ',
+                    '${hhmm(event.start)}  ${event.title}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: JbText.body.copyWith(
-                      color: e.start.isBefore(now) ? c.textMuted : c.text,
+                      color: color,
+                      fontWeight: isNext ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
-                  Expanded(
-                    child: Text(
-                      e.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: JbText.body.copyWith(
-                        color: e.start.isBefore(now) ? c.textMuted : c.text,
-                        fontWeight: e == next
-                            ? FontWeight.w600
-                            : FontWeight.w400,
+                  if (event.isClass && !dim)
+                    Text(
+                      [
+                        '수업',
+                        if (event.location != null) event.location!,
+                        '~${hhmm(event.end)}',
+                      ].join(' · '),
+                      style: JbText.caption.copyWith(
+                        fontSize: 10.5,
+                        color: c.textMuted,
                       ),
                     ),
-                  ),
                 ],
               ),
+            ),
+            if (isNext && event.isClass)
+              Padding(
+                padding: const EdgeInsets.only(left: JbSpace.s),
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  margin: const EdgeInsets.only(top: 5),
+                  decoration: BoxDecoration(
+                    color: c.accent,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NotesCard extends StatefulWidget {
+  const _NotesCard();
+
+  @override
+  State<_NotesCard> createState() => _NotesCardState();
+}
+
+class _NotesCardState extends State<_NotesCard> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _live(_build);
+
+  Widget _build(BuildContext context) {
+    final c = context.colors;
+    final data = SampleData.instance;
+
+    return DashCard(
+      title: '메모',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: 32,
+            child: TextField(
+              controller: _controller,
+              style: JbText.body,
+              cursorColor: c.accent,
+              decoration: InputDecoration(
+                hintText: '+ 새 메모 (제목이 곧 할 일)',
+                hintStyle: JbText.caption.copyWith(color: c.textMuted),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: JbSpace.s,
+                  vertical: JbSpace.s,
+                ),
+                enabledBorder: _border(c.divider),
+                focusedBorder: _border(c.accent),
+              ),
+              onSubmitted: (text) {
+                data.addNote(text);
+                _controller.clear();
+              },
+            ),
+          ),
+          const SizedBox(height: JbSpace.m),
+          for (final n in data.sortedNotes)
+            NoteRow(
+              key: ValueKey(n.id),
+              note: n,
+              rank: data.rankOf(n),
+              expandable: true,
+              showTag: true,
+              onToggle: () => data.toggle(n),
             ),
         ],
       ),
     );
   }
+
+  OutlineInputBorder _border(Color color) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(6),
+    borderSide: BorderSide(color: color),
+  );
 }
 
-class _TasksCard extends StatelessWidget {
-  const _TasksCard();
+class _CalendarAndDDay extends StatelessWidget {
+  const _CalendarAndDDay();
 
   @override
-  Widget build(BuildContext context) {
-    final data = SampleData.instance;
-    return _Card(
-      title: '할 일',
-      child: Column(
-        children: [
-          for (final t in data.tasks)
-            TaskRow(task: t, onToggle: () => data.toggle(t)),
-        ],
-      ),
-    );
-  }
-}
+  Widget build(BuildContext context) => _live(_build);
 
-class _MemoAndDDay extends StatelessWidget {
-  const _MemoAndDDay();
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _build(BuildContext context) {
     final c = context.colors;
     final data = SampleData.instance;
     final today = DateTime.now();
@@ -342,24 +572,9 @@ class _MemoAndDDay extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Card(
-          title: '메모',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final m in data.memos)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: JbSpace.xs),
-                  child: Text(
-                    m.pinned ? '고정: ${m.text}' : m.text,
-                    style: JbText.body,
-                  ),
-                ),
-            ],
-          ),
-        ),
+        const MonthCalendar(),
         const SizedBox(height: JbSpace.l),
-        _Card(
+        DashCard(
           title: '다가오는 것',
           child: Column(
             children: [
