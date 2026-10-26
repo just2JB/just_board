@@ -28,7 +28,6 @@ class WindowModeController extends ValueNotifier<ViewMode> {
       backgroundColor: Colors.transparent,
       titleBarStyle: TitleBarStyle.hidden,
       skipTaskbar: true,
-      alwaysOnTop: true,
       title: 'just_board',
     );
     await windowManager.waitUntilReadyToShow(options, () async {
@@ -38,6 +37,8 @@ class WindowModeController extends ValueNotifier<ViewMode> {
       await windowManager.setPreventClose(true);
       await windowManager.setAlignment(Alignment.topRight);
       await windowManager.show();
+      // 위젯은 바탕화면에만: 다른 창을 가리지 않게 맨 아래에 붙인다
+      await windowManager.setAlwaysOnBottom(true);
     });
   }
 
@@ -68,7 +69,7 @@ class WindowModeController extends ValueNotifier<ViewMode> {
     if (await windowManager.isMaximized()) await windowManager.unmaximize();
     await windowManager.setMinimumSize(const Size(100, 50));
     await windowManager.setResizable(false);
-    await windowManager.setAlwaysOnTop(true);
+    await windowManager.setAlwaysOnBottom(true);
     await windowManager.setSkipTaskbar(true);
 
     // 오른쪽 위 모서리를 기준으로 크기를 바꿔서 위젯이 제자리에 있는 느낌을 준다
@@ -86,7 +87,8 @@ class WindowModeController extends ValueNotifier<ViewMode> {
   }
 
   Future<void> _toDashboard() async {
-    await windowManager.setAlwaysOnTop(false);
+    // 맨 아래 고정을 먼저 풀어야 대시보드가 앞으로 올라온다
+    await windowManager.setAlwaysOnBottom(false);
     await windowManager.setSkipTaskbar(false);
     await windowManager.setResizable(true);
     await windowManager.setSize(ViewMode.dashboard.size);
