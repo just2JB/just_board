@@ -42,10 +42,11 @@ class SampleData extends ChangeNotifier {
     bool on(CalendarEvent e) => e.allDay
         ? !e.start.isAfter(d) && e.end.isAfter(d)
         : !e.start.isBefore(d) && e.start.isBefore(next);
-    return [...Semester.eventsOn(d), ..._extra.where(on)]..sort((a, b) {
-      if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
-      return a.start.compareTo(b.start);
-    });
+    return mergeWithClasses(Semester.eventsOn(d), _extra.where(on).toList())
+      ..sort((a, b) {
+        if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
+        return a.start.compareTo(b.start);
+      });
   }
 
   bool get calendarConfigured => GoogleCalendar.configured;
@@ -393,4 +394,36 @@ class SampleData extends ChangeNotifier {
     }
     return null;
   }
+}
+
+/// 시간표 수업이 구글 캘린더에도 있으면(같은 시작, 비슷한 이름) 한 번만 보여 준다.
+/// 구글 쪽을 쓰고 수업 표시와 강의실만 붙인다. 구글에서 고친 내용이 그대로 보이게.
+List<CalendarEvent> mergeWithClasses(
+  List<CalendarEvent> classes,
+  List<CalendarEvent> extra,
+) {
+  String n(String s) => s.replaceAll(RegExp(r'\s'), '');
+  bool same(CalendarEvent g, CalendarEvent c) {
+    final x = n(g.title), y = n(c.title);
+    // ==는 UTC/로컬이 다르면 같은 순간이어도 false라서 isAtSameMomentAs
+    return g.start.isAtSameMomentAs(c.start) &&
+        x.isNotEmpty &&
+        y.isNotEmpty &&
+        (x.contains(y) || y.contains(x));
+  }
+
+  return [
+    for (final g in extra)
+      if (classes.where((c) => same(g, c)).firstOrNull case final c?)
+        CalendarEvent(
+          start: g.start,
+          end: g.end,
+          title: g.title,
+          location: g.location ?? c.location,
+          isClass: c.isClass, // 시간표에는 UMC 회의처럼 수업 아닌 것도 있다
+        )
+      else
+        g,
+    ...classes.where((c) => !extra.any((g) => same(g, c))),
+  ];
 }

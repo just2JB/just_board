@@ -55,11 +55,10 @@ void main() {
       'allDay': true,
       'location': null,
     });
-    expect((allDay.allDay, allDay.start, allDay.end), (
-      true,
-      DateTime(2026, 10, 27),
-      DateTime(2026, 10, 30),
-    ));
+    expect(
+      (allDay.allDay, allDay.start, allDay.end),
+      (true, DateTime(2026, 10, 27), DateTime(2026, 10, 30)),
+    );
     expect(eventWhen(allDay), '10.27 화 – 10.29 목 종일');
     expect(
       eventWhen(

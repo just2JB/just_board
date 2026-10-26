@@ -121,8 +121,7 @@ class _QuickAddState extends State<QuickAdd> {
               ),
             ),
           ),
-          if (_busy && pending == null)
-            _Line('알아듣는 중…', color: c.textMuted),
+          if (_busy && pending == null) _Line('알아듣는 중…', color: c.textMuted),
           if (pending != null) _Confirm(event: pending, busy: _busy),
           if (_error != null) _Line(_error!, color: c.warning),
           if (_done != null && pending == null && _error == null)
