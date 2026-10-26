@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_board/dashboard/quick_add.dart';
 import 'package:just_board/data/models.dart';
 import 'package:just_board/data/remote.dart';
 
@@ -33,6 +34,44 @@ void main() {
     });
     expect(b.priorities.map((p) => p.noteId), ['a']);
     expect(Briefing.empty.isEmpty, isTrue);
+  });
+
+  test('말로 추가한 일정 읽기 + 확인 줄', () {
+    final e = eventFromParsed({
+      'title': '동아리 회의',
+      'start': '2026-10-27T15:00:00+09:00',
+      'end': '2026-10-27T16:00:00+09:00',
+      'allDay': false,
+      'location': ' 강남역 ',
+    });
+    // 노트북 시간대가 서울이라고 본다 (앱도 같은 가정)
+    expect(e.start.toUtc(), DateTime.utc(2026, 10, 27, 6));
+    expect(e.location, '강남역');
+
+    final allDay = eventFromParsed({
+      'title': '축제',
+      'start': '2026-10-27',
+      'end': '2026-10-30',
+      'allDay': true,
+      'location': null,
+    });
+    expect((allDay.allDay, allDay.start, allDay.end), (
+      true,
+      DateTime(2026, 10, 27),
+      DateTime(2026, 10, 30),
+    ));
+    expect(eventWhen(allDay), '10.27 화 – 10.29 목 종일');
+    expect(
+      eventWhen(
+        CalendarEvent(
+          start: DateTime(2026, 10, 27, 15),
+          end: DateTime(2026, 10, 27, 16),
+          title: 'a',
+          location: '강남역',
+        ),
+      ),
+      '10.27 화 15:00–16:00 · 강남역',
+    );
   });
 
   test('uuid v4 모양', () {

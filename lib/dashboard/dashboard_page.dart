@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import 'login_card.dart';
 import 'month_calendar.dart';
+import 'quick_add.dart';
 
 const _live = live;
 
@@ -404,6 +405,7 @@ class _ScheduleCard extends StatelessWidget {
                 ),
               ),
             ),
+          if (data.canQuickAdd) const QuickAdd(),
           if (events.isEmpty)
             Text('일정 없음', style: JbText.body.copyWith(color: c.textMuted)),
           for (final e in events)

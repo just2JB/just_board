@@ -91,6 +91,11 @@ class SampleData extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 말로 일정 추가: 로그인 + 캘린더 연결이 둘 다 돼 있어야 쓴다
+  bool get canQuickAdd => usingRemote && GoogleCalendar.connected;
+
+  Future<CalendarEvent> parseEvent(String text) => Remote.parseEvent(text);
+
   /// 일정 카드에서 보고 있는 날. 기본은 오늘.
   late DateTime selectedDay = today;
 

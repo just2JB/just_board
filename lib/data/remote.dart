@@ -86,6 +86,28 @@ class Remote {
     ];
   }
 
+  // ── 말로 일정 추가 ────────────────────────────────
+
+  /// 서버 함수 parse-event가 제미나이로 문장을 해석한다. 캘린더에 넣지는 않는다.
+  static Future<CalendarEvent> parseEvent(String text) async {
+    try {
+      final res = await _db.functions.invoke(
+        'parse-event',
+        body: {'text': text},
+      );
+      return eventFromParsed(
+        (res.data as Map<String, dynamic>)['event'] as Map<String, dynamic>,
+      );
+    } on FunctionException catch (e) {
+      final d = e.details;
+      throw ParseEventError(
+        d is Map && d['error'] is String
+            ? d['error'] as String
+            : '해석 실패 (${e.status})',
+      );
+    }
+  }
+
   static String _date(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
@@ -122,6 +144,33 @@ Briefing briefingFromRow(Map<String, dynamic> r) => Briefing(
         ),
   ],
 );
+
+/// 서버가 돌려준 일정. 시각은 +09:00이 붙어 오고, 종일이면 날짜만 온다.
+CalendarEvent eventFromParsed(Map<String, dynamic> m) {
+  final allDay = m['allDay'] == true;
+  DateTime at(String key) {
+    final t = DateTime.parse(m[key] as String);
+    return allDay ? t : t.toLocal();
+  }
+
+  final location = (m['location'] as String?)?.trim();
+  return CalendarEvent(
+    title: m['title'] as String,
+    start: at('start'),
+    end: at('end'),
+    allDay: allDay,
+    location: location == null || location.isEmpty ? null : location,
+  );
+}
+
+/// 화면에 그대로 보여 줄 실패 이유
+class ParseEventError implements Exception {
+  const ParseEventError(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
 
 /// 메모 id를 앱에서 미리 만든다(uuid v4). 서버 응답을 안 기다리고 바로 화면에 넣기 위해서.
 String newId() {
