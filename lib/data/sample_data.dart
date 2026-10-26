@@ -86,7 +86,11 @@ class SampleData extends ChangeNotifier {
       id: 'n2',
       title: '만취 회의 안건',
       tag: '만취',
-      body: '11/17 정기 회의 안건 3개\n회비 사용 내역 공유',
+      body:
+          '## 11/17 정기 회의\n'
+          '- [x] 안건 3개 정리\n'
+          '- [ ] **회비** 사용 내역 공유\n'
+          '> 회의록은 `만취/회의록` 폴더에',
     ),
     Note(id: 'n3', title: '알고리즘 복습', tag: '학교'),
     Note(id: 'n4', title: '구독 요금 정리', tag: '개인', body: '구독 정리 노트의 빈 요금 칸 채우기'),

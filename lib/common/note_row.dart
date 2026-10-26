@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 import '../data/models.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import 'link_card.dart';
+import 'links.dart';
+import 'markdown.dart';
 
 typedef NoteEdit = void Function({String? title, String? body});
 
@@ -202,18 +205,34 @@ class _NoteRowState extends State<NoteRow> {
         },
       );
     }
-    final view = Text(
-      note.hasBody ? note.body : '+ 내용 추가',
-      style: note.hasBody ? style : style.copyWith(fontStyle: FontStyle.italic),
-    );
-    if (!_editable) return view;
-    return MouseRegion(
-      cursor: SystemMouseCursors.text,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _editBody,
-        child: SizedBox(width: double.infinity, child: view),
-      ),
+    // 링크 카드는 메모 하나에 3개까지만 (많으면 화면이 길어진다)
+    final urls = findUrls(note.body).take(3);
+    final view = note.hasBody
+        ? MarkdownView(
+            note.body,
+            style: style,
+            onToggleTask: _editable
+                ? (line) =>
+                      widget.onEdit!(body: toggleTaskLine(note.body, line))
+                : null,
+          )
+        : Text('+ 내용 추가', style: style.copyWith(fontStyle: FontStyle.italic));
+    final text = _editable
+        ? MouseRegion(
+            cursor: SystemMouseCursors.text,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _editBody,
+              child: SizedBox(width: double.infinity, child: view),
+            ),
+          )
+        : view;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        text,
+        for (final u in urls) LinkCard(url: u),
+      ],
     );
   }
 }
