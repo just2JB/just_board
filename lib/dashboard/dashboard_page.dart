@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../common/ime_fix.dart';
 import '../app/window_mode.dart';
 import '../common/dash_card.dart';
 import '../common/format.dart';
@@ -581,6 +582,7 @@ class _NotesCardState extends State<_NotesCard> {
           SizedBox(
             height: 32,
             child: TextField(
+              inputFormatters: imeFixes,
               controller: _controller,
               style: JbText.body,
               cursorColor: c.accent,

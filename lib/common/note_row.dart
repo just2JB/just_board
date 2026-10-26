@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'ime_fix.dart';
 import '../data/models.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
@@ -301,6 +302,7 @@ class _InlineEditorState extends State<_InlineEditor> {
             _finish(save: true),
       },
       child: TextField(
+        inputFormatters: imeFixes,
         controller: _controller,
         focusNode: _focus,
         style: widget.style,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../common/ime_fix.dart';
 import '../app/window_mode.dart';
 import '../common/format.dart';
 import '../common/note_row.dart';
@@ -194,6 +195,7 @@ class _QuickMemoState extends State<_QuickMemo> {
     return SizedBox(
       height: 30,
       child: TextField(
+        inputFormatters: imeFixes,
         controller: _controller,
         style: JbText.caption,
         cursorColor: c.accent,

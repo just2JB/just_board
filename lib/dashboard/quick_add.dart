@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../common/ime_fix.dart';
 import '../common/format.dart';
 import '../data/models.dart';
 import '../data/sample_data.dart';
@@ -95,6 +96,7 @@ class _QuickAddState extends State<QuickAdd> {
             child: SizedBox(
               height: 32,
               child: TextField(
+                inputFormatters: imeFixes,
                 controller: _controller,
                 focusNode: _focus,
                 readOnly: _busy,
@@ -121,8 +123,7 @@ class _QuickAddState extends State<QuickAdd> {
               ),
             ),
           ),
-          if (_busy && pending == null)
-            _Line('알아듣는 중…', color: c.textMuted),
+          if (_busy && pending == null) _Line('알아듣는 중…', color: c.textMuted),
           if (pending != null) _Confirm(event: pending, busy: _busy),
           if (_error != null) _Line(_error!, color: c.warning),
           if (_done != null && pending == null && _error == null)
