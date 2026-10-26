@@ -17,7 +17,7 @@ import 'quick_add.dart';
 
 const _live = live;
 
-/// 브리핑과 추천 순서(뭐부터) → 일정(언제) → 메모(뭐를) → 달력과 D-day(앞으로).
+/// AI 분석과 추천 순서(뭐부터) → 일정(언제) → 메모(뭐를) → 달력과 D-day(앞으로).
 /// 창이 좁아지면 3단 → 2단 → 1단으로 바뀐다.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -50,7 +50,7 @@ class DashboardPage extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const _BriefingCard(),
+                              const _AnalysisCard(),
                               const SizedBox(height: JbSpace.l),
                               _Columns(
                                 columns: columns,
@@ -229,8 +229,10 @@ class _Columns extends StatelessWidget {
   ];
 }
 
-class _BriefingCard extends StatelessWidget {
-  const _BriefingCard();
+/// 버튼을 누를 때만 도는 AI 일정 분석 (Codex CLI).
+/// 다른 카드와 같은 바탕에 왼쪽 보라 줄 하나만. 시선을 뺏지 않게.
+class _AnalysisCard extends StatelessWidget {
+  const _AnalysisCard();
 
   @override
   Widget build(BuildContext context) => _live(_build);
@@ -238,9 +240,7 @@ class _BriefingCard extends StatelessWidget {
   Widget _build(BuildContext context) {
     final c = context.colors;
     final data = SampleData.instance;
-    final b = data.briefing;
 
-    // 다른 카드와 같은 바탕에 왼쪽 보라 줄 하나만. 시선을 뺏지 않게.
     return Container(
       decoration: BoxDecoration(
         color: c.card,
@@ -253,15 +253,19 @@ class _BriefingCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(width: 3, color: c.accent.withValues(alpha: 0.7)),
-            Expanded(child: _content(context, data, b)),
+            Expanded(child: _content(context, data)),
           ],
         ),
       ),
     );
   }
 
-  Widget _content(BuildContext context, SampleData data, Briefing b) {
+  Widget _content(BuildContext context, SampleData data) {
     final c = context.colors;
+    final a = data.analysis;
+    final muted = JbText.caption.copyWith(color: c.textMuted);
+    final at = a.at;
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: JbSpace.l,
@@ -270,22 +274,54 @@ class _BriefingCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('아침 브리핑', style: JbText.caption.copyWith(color: c.textMuted)),
-          const SizedBox(height: JbSpace.xs),
-          if (b.isEmpty)
+          Row(
+            children: [
+              Text('AI 일정 분석', style: muted),
+              if (at != null) Text('  ·  ${_ago(at)}', style: muted),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: data.analyzing ? null : data.analyze,
+                icon: Icon(Icons.auto_awesome, size: 14, color: c.accent),
+                label: Text(
+                  data.analyzing ? '분석 중… (1분쯤)' : (a.isEmpty ? '분석' : '다시 분석'),
+                  style: JbText.caption.copyWith(color: c.text),
+                ),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ],
+          ),
+          if (a.isEmpty)
             Text(
-              '오늘 브리핑은 아직 없어. 매일 아침 7시에 와.',
+              '누르면 앞으로 7일 일정과 남은 메모를 보고 정리해 줘.',
               style: JbText.body.copyWith(color: c.textMuted),
             )
-          else
-            Text(b.summary, style: JbText.body),
-          if (b.priorities.isNotEmpty) ...[
+          else ...[
+            Text(a.summary, style: JbText.body),
+            if (a.busy.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: JbSpace.xs),
+                child: Text('바쁜 날  ${a.busy.join('  ·  ')}', style: muted),
+              ),
+            if (a.free.isNotEmpty)
+              Text('빈 시간  ${a.free.join('  ·  ')}', style: muted),
+          ],
+          if (data.analysisError case final err?)
+            Padding(
+              padding: const EdgeInsets.only(top: JbSpace.xs),
+              child: Text(
+                err,
+                style: JbText.caption.copyWith(color: c.warning),
+              ),
+            ),
+          if (a.priorities.isNotEmpty) ...[
             const SizedBox(height: JbSpace.s),
             Wrap(
               spacing: JbSpace.l,
               runSpacing: JbSpace.xs,
               children: [
-                for (final (i, p) in b.priorities.indexed)
+                for (final (i, p) in a.priorities.indexed)
                   _PriorityChip(
                     rank: i + 1,
                     note: data.noteById(p.noteId),
@@ -297,6 +333,14 @@ class _BriefingCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  static String _ago(DateTime at) {
+    final m = DateTime.now().difference(at).inMinutes;
+    if (m < 1) return '방금';
+    if (m < 60) return '$m분 전';
+    if (m < 60 * 24) return '${m ~/ 60}시간 전';
+    return '${at.month}/${at.day}';
   }
 }
 

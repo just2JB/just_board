@@ -60,16 +60,7 @@ class Remote {
       })
       .eq('id', id);
 
-  // ── 브리핑, 다가오는 것 ───────────────────────────
-
-  static Future<Briefing?> fetchBriefing(DateTime day) async {
-    final row = await _db
-        .from('briefings')
-        .select()
-        .eq('day', _date(day))
-        .maybeSingle();
-    return row == null ? null : briefingFromRow(row);
-  }
+  // ── 다가오는 것 ───────────────────────────────────
 
   static Future<List<DDay>> fetchReminders() async {
     final rows = await _db
@@ -107,9 +98,6 @@ class Remote {
       );
     }
   }
-
-  static String _date(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
 
 // ── 행 ↔ 모델 (테스트하기 쉽게 밖으로 뺌) ─────────────
@@ -132,18 +120,6 @@ Map<String, dynamic> noteToRow(Note n) => {
   'done': n.done,
   'pinned': n.pinned,
 };
-
-Briefing briefingFromRow(Map<String, dynamic> r) => Briefing(
-  summary: r['summary'] as String,
-  priorities: [
-    for (final p in (r['priorities'] as List? ?? const []))
-      if (p is Map && p['note_id'] is String)
-        Priority(
-          noteId: p['note_id'] as String,
-          reason: (p['reason'] as String?) ?? '',
-        ),
-  ],
-);
 
 /// 서버가 돌려준 일정. 시각은 +09:00이 붙어 오고, 종일이면 날짜만 온다.
 CalendarEvent eventFromParsed(Map<String, dynamic> m) {

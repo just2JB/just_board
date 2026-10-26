@@ -9,7 +9,7 @@ import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
 /// 바탕화면에 떠 있는 미니 위젯.
-/// 크기가 커져도 위쪽 순서(다음 일정 → 추천 순서대로 메모 → 메모 입력, D-day, 브리핑)는 그대로다.
+/// 크기가 커져도 위쪽 순서(다음 일정 → 추천 순서대로 메모 → 메모 입력, D-day, AI 분석)는 그대로다.
 class MiniWidget extends StatelessWidget {
   const MiniWidget({super.key, required this.mode});
 
@@ -62,9 +62,9 @@ class MiniWidget extends StatelessWidget {
                     _ddayLine(context, data),
                     const SizedBox(height: JbSpace.s),
                     Text(
-                      data.briefing.isEmpty
-                          ? '브리핑: 아침 7시에 와'
-                          : '브리핑: ${data.briefing.summary}',
+                      data.analysis.isEmpty
+                          ? 'AI 분석: 대시보드에서 눌러 줘'
+                          : 'AI 분석: ${data.analysis.summary}',
                       maxLines: 4,
                       overflow: TextOverflow.ellipsis,
                       style: JbText.caption.copyWith(color: c.textMuted),

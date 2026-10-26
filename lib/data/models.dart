@@ -61,20 +61,34 @@ class DDay {
   }
 }
 
-/// 에이전트가 정한 오늘의 처리 순서 한 칸
+/// AI가 정한 처리 순서 한 칸
 class Priority {
   const Priority({required this.noteId, required this.reason});
   final String noteId;
   final String reason;
 }
 
-class Briefing {
-  const Briefing({required this.summary, this.priorities = const []});
+/// 버튼을 눌러 돌리는 AI 일정 분석 결과 (앞으로 7일 일정 + 남은 메모)
+class Analysis {
+  const Analysis({
+    required this.summary,
+    this.busy = const [],
+    this.free = const [],
+    this.priorities = const [],
+    this.at,
+  });
 
-  /// 아직 오늘 브리핑이 없을 때 (에이전트는 매일 7시에 쓴다)
-  static const empty = Briefing(summary: '');
+  /// 아직 한 번도 안 돌렸을 때
+  static const empty = Analysis(summary: '');
   bool get isEmpty => summary.isEmpty;
 
   final String summary;
+
+  /// 바쁜 날, 비는 시간: AI가 쓴 짧은 한 줄씩
+  final List<String> busy;
+  final List<String> free;
   final List<Priority> priorities;
+
+  /// 분석한 시각
+  final DateTime? at;
 }
