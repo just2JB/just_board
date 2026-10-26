@@ -1,0 +1,39 @@
+name: just_board
+description: "제비의 개인화 대시보드: 메모, 할 일, 캘린더, 아침 브리핑"
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  window_manager: ^0.5.2
+  tray_manager: ^0.5.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/tray_icon.ico
+
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: assets/fonts/Pretendard-Regular.otf
+          weight: 400
+        - asset: assets/fonts/Pretendard-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Pretendard-Bold.otf
+          weight: 700
+    # 픽셀 폰트는 D-day 숫자에만 쓴다
+    - family: Galmuri11
+      fonts:
+        - asset: assets/fonts/Galmuri11.ttf
