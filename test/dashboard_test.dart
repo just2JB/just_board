@@ -31,6 +31,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('완료된 메모는 아래 접힌 칸에 따로', (tester) async {
+    tester.view.physicalSize = const Size(1100, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final done = SampleData.instance.noteById('n5')!.title;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: const Material(child: DashboardPage()),
+      ),
+    );
+    expect(find.text(done), findsNothing);
+    await tester.tap(find.text('완료 1개'));
+    await tester.pump();
+    expect(find.text(done), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('메모 제목은 더블클릭으로, 내용은 펼쳐서 고친다', (tester) async {
     tester.view.physicalSize = const Size(1100, 720);
     tester.view.devicePixelRatio = 1;
