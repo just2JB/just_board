@@ -546,6 +546,34 @@ class _NotesCardState extends State<_NotesCard> {
               expandable: true,
               showTag: true,
               onToggle: () => data.toggle(n),
+              onEdit: ({title, body}) =>
+                  data.updateNote(n, title: title, body: body),
+              onPin: () => data.togglePin(n),
+              onDelete: () => data.deleteNote(n),
+            ),
+          if (data.lastDeleted case final gone?)
+            Padding(
+              padding: const EdgeInsets.only(top: JbSpace.s),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '"${gone.title}" 삭제함',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: JbText.caption.copyWith(color: c.textMuted),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: data.undoDelete,
+                    style: TextButton.styleFrom(
+                      foregroundColor: c.accent,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    child: const Text('되돌리기'),
+                  ),
+                ],
+              ),
             ),
         ],
       ),

@@ -105,6 +105,46 @@ class SampleData extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 제목이나 내용을 고친다. 빈 제목은 받지 않는다.
+  void updateNote(Note note, {String? title, String? body}) {
+    final t = title?.trim();
+    if (t != null && t.isNotEmpty) note.title = t;
+    if (body != null) note.body = body.trimRight();
+    notifyListeners();
+  }
+
+  void togglePin(Note note) {
+    note.pinned = !note.pinned;
+    notifyListeners();
+  }
+
+  /// 마지막으로 지운 메모. 몇 초 동안 되돌릴 수 있다.
+  Note? lastDeleted;
+  int _lastDeletedIndex = 0;
+  Timer? _undoTimer;
+
+  void deleteNote(Note note) {
+    _lastDeletedIndex = notes.indexOf(note);
+    if (_lastDeletedIndex < 0) return;
+    notes.removeAt(_lastDeletedIndex);
+    lastDeleted = note;
+    _undoTimer?.cancel();
+    _undoTimer = Timer(const Duration(seconds: 6), () {
+      lastDeleted = null;
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void undoDelete() {
+    final n = lastDeleted;
+    if (n == null) return;
+    notes.insert(_lastDeletedIndex.clamp(0, notes.length), n);
+    lastDeleted = null;
+    _undoTimer?.cancel();
+    notifyListeners();
+  }
+
   /// 에이전트 추천 순위 (1부터). 순위가 없으면 null.
   int? rankOf(Note note) {
     final i = briefing.priorities.indexWhere((p) => p.noteId == note.id);

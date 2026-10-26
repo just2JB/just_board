@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/models.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
+typedef NoteEdit = void Function({String? title, String? body});
+
 /// 메모 한 줄: 체크 박스 + 제목(= 할 일) + 내용 표시(≡) + 추천 순위.
 /// [expandable]이면 제목을 눌렀을 때 내용이 아래로 펼쳐진다.
+/// [onEdit]이 있으면 고칠 수 있다: 제목 더블클릭, 펼친 내용 클릭, 우클릭 메뉴.
 class NoteRow extends StatefulWidget {
   const NoteRow({
     super.key,
@@ -14,6 +18,9 @@ class NoteRow extends StatefulWidget {
     this.rank,
     this.expandable = false,
     this.showTag = false,
+    this.onEdit,
+    this.onPin,
+    this.onDelete,
   });
 
   final Note note;
@@ -21,6 +28,9 @@ class NoteRow extends StatefulWidget {
   final int? rank;
   final bool expandable;
   final bool showTag;
+  final NoteEdit? onEdit;
+  final VoidCallback? onPin;
+  final VoidCallback? onDelete;
 
   @override
   State<NoteRow> createState() => _NoteRowState();
@@ -28,12 +38,64 @@ class NoteRow extends StatefulWidget {
 
 class _NoteRowState extends State<NoteRow> {
   bool _open = false;
+  bool _editingTitle = false;
+  bool _editingBody = false;
+
+  bool get _editable => widget.onEdit != null;
+
+  void _editTitle() => setState(() => _editingTitle = true);
+
+  void _editBody() => setState(() {
+    _open = true;
+    _editingBody = true;
+  });
+
+  Future<void> _showMenu(TapDownDetails d) async {
+    final note = widget.note;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final pos = RelativeRect.fromRect(
+      d.globalPosition & const Size(1, 1),
+      Offset.zero & overlay.size,
+    );
+    final picked = await showMenu<String>(
+      context: context,
+      position: pos,
+      items: [
+        const PopupMenuItem(value: 'title', height: 32, child: Text('제목 고치기')),
+        PopupMenuItem(
+          value: 'body',
+          height: 32,
+          child: Text(note.hasBody ? '내용 고치기' : '내용 추가'),
+        ),
+        if (widget.onPin != null)
+          PopupMenuItem(
+            value: 'pin',
+            height: 32,
+            child: Text(note.pinned ? '고정 해제' : '고정'),
+          ),
+        if (widget.onDelete != null)
+          const PopupMenuItem(value: 'delete', height: 32, child: Text('삭제')),
+      ],
+    );
+    if (!mounted) return;
+    switch (picked) {
+      case 'title':
+        _editTitle();
+      case 'body':
+        _editBody();
+      case 'pin':
+        widget.onPin!();
+      case 'delete':
+        widget.onDelete!();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final note = widget.note;
-    final canOpen = widget.expandable && note.hasBody;
+    // 고칠 수 있으면 내용이 없어도 펼쳐서 "내용 추가"를 보여 준다.
+    final canOpen = widget.expandable && (note.hasBody || _editable);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -45,23 +107,38 @@ class _NoteRowState extends State<NoteRow> {
               _CheckBox(done: note.done, onTap: widget.onToggle),
               const SizedBox(width: JbSpace.s),
               Expanded(
-                child: MouseRegion(
-                  cursor: canOpen
-                      ? SystemMouseCursors.click
-                      : MouseCursor.defer,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: canOpen
-                        ? () => setState(() => _open = !_open)
-                        : null,
-                    child: _StrikeText(
-                      note.title,
-                      done: note.done,
-                      bold: _open,
-                    ),
-                  ),
-                ),
+                child: _editingTitle
+                    ? _InlineEditor(
+                        initial: note.title,
+                        style: JbText.body,
+                        onDone: (text) {
+                          setState(() => _editingTitle = false);
+                          if (text != null) widget.onEdit!(title: text);
+                        },
+                      )
+                    : MouseRegion(
+                        cursor: canOpen
+                            ? SystemMouseCursors.click
+                            : MouseCursor.defer,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: canOpen
+                              ? () => setState(() => _open = !_open)
+                              : null,
+                          onDoubleTap: _editable ? _editTitle : null,
+                          onSecondaryTapDown: _editable ? _showMenu : null,
+                          child: _StrikeText(
+                            note.title,
+                            done: note.done,
+                            bold: _open,
+                          ),
+                        ),
+                      ),
               ),
+              if (note.pinned) ...[
+                const SizedBox(width: JbSpace.s),
+                Icon(Icons.push_pin, size: 12, color: c.textMuted),
+              ],
               if (note.hasBody) ...[
                 const SizedBox(width: JbSpace.s),
                 Tooltip(
@@ -100,14 +177,139 @@ class _NoteRowState extends State<NoteRow> {
                       left: BorderSide(color: c.accent, width: 1.5),
                     ),
                   ),
-                  child: Text(
-                    note.body,
-                    style: JbText.caption.copyWith(color: c.textMuted),
-                  ),
+                  child: _bodyView(context, note),
                 )
               : const SizedBox(width: double.infinity),
         ),
       ],
+    );
+  }
+
+  Widget _bodyView(BuildContext context, Note note) {
+    final c = context.colors;
+    final style = JbText.caption.copyWith(color: c.textMuted);
+    if (_editingBody) {
+      return _InlineEditor(
+        initial: note.body,
+        style: style.copyWith(color: c.text),
+        multiline: true,
+        onDone: (text) {
+          setState(() {
+            _editingBody = false;
+            if (text != null && text.trim().isEmpty) _open = false;
+          });
+          if (text != null) widget.onEdit!(body: text);
+        },
+      );
+    }
+    final view = Text(
+      note.hasBody ? note.body : '+ 내용 추가',
+      style: note.hasBody ? style : style.copyWith(fontStyle: FontStyle.italic),
+    );
+    if (!_editable) return view;
+    return MouseRegion(
+      cursor: SystemMouseCursors.text,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _editBody,
+        child: SizedBox(width: double.infinity, child: view),
+      ),
+    );
+  }
+}
+
+/// 그 자리에서 고치는 입력칸.
+/// 한 줄: Enter 저장. 여러 줄: Ctrl+Enter 저장, Enter는 줄바꿈.
+/// Esc는 취소, 다른 곳을 누르면 저장. 취소면 null을 넘긴다.
+class _InlineEditor extends StatefulWidget {
+  const _InlineEditor({
+    required this.initial,
+    required this.style,
+    required this.onDone,
+    this.multiline = false,
+  });
+
+  final String initial;
+  final TextStyle style;
+  final bool multiline;
+  final ValueChanged<String?> onDone;
+
+  @override
+  State<_InlineEditor> createState() => _InlineEditorState();
+}
+
+class _InlineEditorState extends State<_InlineEditor> {
+  late final _controller = TextEditingController(text: widget.initial);
+  final _focus = FocusNode();
+  bool _finished = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _finish(save: true);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focus.requestFocus();
+      _controller.selection = widget.multiline
+          ? TextSelection.collapsed(offset: _controller.text.length)
+          : TextSelection(baseOffset: 0, extentOffset: _controller.text.length);
+    });
+  }
+
+  void _finish({required bool save}) {
+    if (_finished) return;
+    _finished = true;
+    widget.onDone(save ? _controller.text : null);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            _finish(save: false),
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
+            _finish(save: true),
+      },
+      child: TextField(
+        controller: _controller,
+        focusNode: _focus,
+        style: widget.style,
+        cursorColor: c.accent,
+        maxLines: widget.multiline ? null : 1,
+        minLines: widget.multiline ? 2 : 1,
+        keyboardType: widget.multiline
+            ? TextInputType.multiline
+            : TextInputType.text,
+        onSubmitted: widget.multiline ? null : (_) => _finish(save: true),
+        decoration: InputDecoration(
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: JbSpace.s,
+            vertical: JbSpace.xs + 2,
+          ),
+          hintText: widget.multiline ? '내용 (Ctrl+Enter 저장, Esc 취소)' : null,
+          hintStyle: JbText.caption.copyWith(color: c.textMuted),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6),
+            borderSide: BorderSide(color: c.divider),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6),
+            borderSide: BorderSide(color: c.accent),
+          ),
+        ),
+      ),
     );
   }
 }

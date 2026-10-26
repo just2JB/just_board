@@ -40,4 +40,24 @@ void main() {
     expect(rooms.every((e) => e.location!.contains('409')), isTrue);
     expect(data.searchEvents('   '), isEmpty);
   });
+
+  test('메모 고치기, 고정, 삭제 되돌리기', () {
+    final n = data.noteById('n4')!;
+    data.updateNote(n, title: '   ');
+    expect(n.title, '구독 요금 정리', reason: '빈 제목은 무시');
+    data.updateNote(n, title: ' 구독 정리 ', body: '넷플릭스 해지\n\n');
+    expect((n.title, n.body), ('구독 정리', '넷플릭스 해지'));
+
+    data.togglePin(n);
+    expect(n.pinned, isTrue);
+    data.togglePin(n);
+
+    final before = data.notes.indexOf(n);
+    data.deleteNote(n);
+    expect(data.noteById('n4'), isNull);
+    expect(data.lastDeleted, same(n));
+    data.undoDelete();
+    expect(data.notes.indexOf(n), before);
+    expect(data.lastDeleted, isNull);
+  });
 }
