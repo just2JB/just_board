@@ -220,27 +220,44 @@ class _BriefingCard extends StatelessWidget {
     final data = SampleData.instance;
     final b = data.briefing;
 
+    // 다른 카드와 같은 바탕에 왼쪽 보라 줄 하나만. 시선을 뺏지 않게.
     return Container(
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(JbRadius.card),
+        border: Border.all(color: c.divider),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 3, color: c.accent.withValues(alpha: 0.7)),
+            Expanded(child: _content(context, data, b)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context, SampleData data, Briefing b) {
+    final c = context.colors;
+    return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: JbSpace.l,
         vertical: JbSpace.m,
       ),
-      decoration: BoxDecoration(
-        color: c.accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(JbRadius.card),
-        border: Border.all(color: c.accent, width: 1.5),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('아침 브리핑', style: JbText.cardTitle),
+          Text('아침 브리핑', style: JbText.caption.copyWith(color: c.textMuted)),
           const SizedBox(height: JbSpace.xs),
           Text(b.summary, style: JbText.body),
           if (b.priorities.isNotEmpty) ...[
-            const SizedBox(height: JbSpace.m),
+            const SizedBox(height: JbSpace.s),
             Wrap(
-              spacing: JbSpace.s,
-              runSpacing: JbSpace.s,
+              spacing: JbSpace.l,
+              runSpacing: JbSpace.xs,
               children: [
                 for (final (i, p) in b.priorities.indexed)
                   _PriorityChip(
@@ -272,26 +289,28 @@ class _PriorityChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final done = note?.done ?? false;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: JbSpace.m,
-        vertical: JbSpace.s - 2,
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(JbRadius.button),
-        border: Border.all(color: rank == 1 && !done ? c.accent : c.divider),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+    // 테두리 없는 한 줄 글: 번호만 보라, 이유는 흐리게
+    return Text.rich(
+      TextSpan(
+        style: JbText.caption.copyWith(
+          decoration: done ? TextDecoration.lineThrough : null,
+          decorationColor: c.textMuted,
+        ),
         children: [
-          RankBadge(rank: rank),
-          const SizedBox(width: JbSpace.s),
-          Text(
-            '${note?.title ?? '(지워진 메모)'} · $reason',
-            style: JbText.caption.copyWith(
-              color: done ? c.textMuted : c.text,
-              decoration: done ? TextDecoration.lineThrough : null,
+          TextSpan(
+            text: '$rank  ',
+            style: TextStyle(
+              color: done ? c.textMuted : c.accent,
+              fontWeight: FontWeight.w600,
             ),
+          ),
+          TextSpan(
+            text: note?.title ?? '(지워진 메모)',
+            style: TextStyle(color: done ? c.textMuted : c.text),
+          ),
+          TextSpan(
+            text: '  $reason',
+            style: TextStyle(color: c.textMuted),
           ),
         ],
       ),

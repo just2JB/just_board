@@ -346,15 +346,16 @@ class RankBadge extends StatelessWidget {
       width: 18,
       height: 18,
       alignment: Alignment.center,
+      // 채우지 않고 얇은 테두리만: 목록에서 튀지 않게
       decoration: BoxDecoration(
-        color: c.accent.withValues(alpha: 0.18),
         shape: BoxShape.circle,
-        border: Border.all(color: c.accent),
+        border: Border.all(color: c.accent.withValues(alpha: 0.45)),
       ),
       child: Text(
         '$rank',
         style: JbText.caption.copyWith(
-          fontSize: 10.5,
+          fontSize: 10,
+          color: c.accent,
           fontWeight: FontWeight.w600,
         ),
       ),
