@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../common/ime_fix.dart';
 import '../common/format.dart';
 import '../data/models.dart';
 import '../data/sample_data.dart';
@@ -50,7 +49,6 @@ class _SearchDialogState extends State<_SearchDialog> {
             Padding(
               padding: const EdgeInsets.all(JbSpace.l),
               child: TextField(
-                inputFormatters: imeFixes,
                 autofocus: true,
                 style: JbText.body,
                 cursorColor: c.accent,
