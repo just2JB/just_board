@@ -405,7 +405,7 @@ class _ScheduleCard extends StatelessWidget {
                 ),
               ),
             ),
-          if (data.canQuickAdd) const QuickAdd(),
+          if (data.canQuickAdd) const QuickAdd(key: ValueKey('quick-add')),
           if (events.isEmpty)
             Text('일정 없음', style: JbText.body.copyWith(color: c.textMuted)),
           for (final e in events)

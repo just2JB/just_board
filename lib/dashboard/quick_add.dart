@@ -26,16 +26,6 @@ class _QuickAddState extends State<QuickAdd> {
   bool _busy = false;
 
   @override
-  void initState() {
-    super.initState();
-    _controller.addListener(() {
-      if (_pending != null && _controller.text != _pendingText) {
-        setState(() => _pending = null);
-      }
-    });
-  }
-
-  @override
   void dispose() {
     _controller.dispose();
     _focus.dispose();
@@ -45,9 +35,11 @@ class _QuickAddState extends State<QuickAdd> {
   Future<void> _submit() async {
     final text = _controller.text.trim();
     if (_busy || text.isEmpty) return;
-    if (_pending != null) return _confirm();
+    // 문장을 그대로 두고 Enter면 확인, 고쳤으면 다시 해석
+    if (_pending != null && _controller.text == _pendingText) return _confirm();
     setState(() {
       _busy = true;
+      _pending = null;
       _error = null;
       _done = null;
     });
@@ -98,34 +90,33 @@ class _QuickAddState extends State<QuickAdd> {
             bindings: {
               const SingleActivator(LogicalKeyboardKey.escape): _cancel,
             },
-            child: TextField(
-              controller: _controller,
-              focusNode: _focus,
-              enabled: !_busy,
-              style: JbText.body,
-              cursorColor: c.accent,
-              onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                hintText: '말로 추가 · 내일 3시 동아리 회의',
-                hintStyle: JbText.caption.copyWith(color: c.textMuted),
-                isDense: true,
-                prefixIcon: Icon(Icons.auto_awesome, size: 14, color: c.accent),
-                prefixIconConstraints: const BoxConstraints(minWidth: 30),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: JbSpace.s,
-                  vertical: JbSpace.s,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(JbRadius.button),
-                  borderSide: BorderSide(color: c.divider),
-                ),
-                disabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(JbRadius.button),
-                  borderSide: BorderSide(color: c.divider),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(JbRadius.button),
-                  borderSide: BorderSide(color: c.accent),
+            // 메모 입력칸과 같은 모양 (높이 고정, 앞 아이콘 없음).
+            // 앞 아이콘을 붙였을 때 한글 조합 중 글자가 밀려서 맞췄다.
+            child: SizedBox(
+              height: 32,
+              child: TextField(
+                controller: _controller,
+                focusNode: _focus,
+                readOnly: _busy,
+                style: JbText.body,
+                cursorColor: c.accent,
+                onSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  hintText: '✦ 말로 일정 추가 · 내일 3시 동아리 회의',
+                  hintStyle: JbText.caption.copyWith(color: c.textMuted),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: JbSpace.s,
+                    vertical: JbSpace.s,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(JbRadius.button),
+                    borderSide: BorderSide(color: c.divider),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(JbRadius.button),
+                    borderSide: BorderSide(color: c.accent),
+                  ),
                 ),
               ),
             ),
