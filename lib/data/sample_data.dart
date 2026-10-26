@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'google_calendar.dart';
 import 'models.dart';
 import 'remote.dart';
 import 'timetable.dart';
@@ -27,13 +28,67 @@ class SampleData extends ChangeNotifier {
     ),
   ];
 
-  /// 그날의 일정: 시간표 + 한 번만 있는 일정, 시작 시간 순
+  /// 구글 캘린더에서 받은 일정 (오늘 기준 60일 전 ~ 120일 후)
+  final List<CalendarEvent> _google = [];
+
+  /// 연결 전에는 예시 일정, 연결하면 구글 캘린더 일정
+  List<CalendarEvent> get _extra =>
+      GoogleCalendar.connected ? _google : (usingRemote ? const [] : _oneOff);
+
+  /// 그날의 일정: 시간표 + 캘린더. 하루 종일 일정이 맨 위, 나머지는 시작 시간 순
   List<CalendarEvent> eventsOn(DateTime day) {
     final d = dateOnly(day);
-    return [
-      ...Semester.eventsOn(d),
-      ..._oneOff.where((e) => dateOnly(e.start) == d),
-    ]..sort((a, b) => a.start.compareTo(b.start));
+    final next = DateTime(d.year, d.month, d.day + 1);
+    bool on(CalendarEvent e) => e.allDay
+        ? !e.start.isAfter(d) && e.end.isAfter(d)
+        : !e.start.isBefore(d) && e.start.isBefore(next);
+    return [...Semester.eventsOn(d), ..._extra.where(on)]..sort((a, b) {
+      if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
+      return a.start.compareTo(b.start);
+    });
+  }
+
+  bool get calendarConfigured => GoogleCalendar.configured;
+  bool get calendarConnected => GoogleCalendar.connected;
+
+  Future<void> connectCalendar() async {
+    try {
+      await GoogleCalendar.connect();
+      await loadCalendar();
+    } catch (e) {
+      syncError = '구글 연결 실패: $e';
+      notifyListeners();
+    }
+  }
+
+  Future<void> disconnectCalendar() async {
+    await GoogleCalendar.disconnect();
+    _google.clear();
+    notifyListeners();
+  }
+
+  Future<void> loadCalendar() async {
+    if (!GoogleCalendar.connected) return;
+    try {
+      final t = today;
+      final list = await GoogleCalendar.fetch(
+        DateTime(t.year, t.month, t.day - 60),
+        DateTime(t.year, t.month, t.day + 120),
+      );
+      _google
+        ..clear()
+        ..addAll(list);
+    } catch (e) {
+      syncError = '캘린더 불러오기 실패: $e';
+    }
+    notifyListeners();
+  }
+
+  /// 구글 캘린더에 넣고, 성공하면 화면에도 넣는다
+  Future<void> addEvent(CalendarEvent e) async {
+    final saved = await GoogleCalendar.insert(e);
+    _google.add(saved ?? e);
+    notifyListeners();
   }
 
   /// 일정 카드에서 보고 있는 날. 기본은 오늘.
@@ -59,7 +114,10 @@ class SampleData extends ChangeNotifier {
       _clockDay = now;
     }
     // 15분마다, 그리고 날짜가 바뀌면 서버에서 다시 받는다 (아침 브리핑 포함)
-    if (++_ticks % 15 == 0 || newDay) loadRemote();
+    if (++_ticks % 15 == 0 || newDay) {
+      loadRemote();
+      loadCalendar();
+    }
     notifyListeners();
   }
 
@@ -78,7 +136,7 @@ class SampleData extends ChangeNotifier {
   CalendarEvent? get nextEvent {
     final now = DateTime.now();
     for (final e in eventsOn(today)) {
-      if (e.end.isAfter(now)) return e;
+      if (!e.allDay && e.end.isAfter(now)) return e;
     }
     return null;
   }
@@ -118,11 +176,13 @@ class SampleData extends ChangeNotifier {
 
   Future<void> start() async {
     await Remote.init();
+    await GoogleCalendar.init();
     if (needsLogin) {
       _clearPersonal();
     } else if (usingRemote) {
       await loadRemote();
     }
+    await loadCalendar();
     notifyListeners();
   }
 
@@ -310,7 +370,7 @@ class SampleData extends ChangeNotifier {
     ) {
       found.addAll(Semester.eventsOn(d).where(hit));
     }
-    found.addAll(_oneOff.where(hit));
+    found.addAll(_extra.where(hit));
 
     final now = DateTime.now();
     found.sort(

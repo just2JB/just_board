@@ -388,6 +388,22 @@ class _ScheduleCard extends StatelessWidget {
                 ),
               ),
             ),
+          if (data.calendarConfigured && !data.calendarConnected)
+            Padding(
+              padding: const EdgeInsets.only(bottom: JbSpace.s),
+              child: OutlinedButton.icon(
+                onPressed: data.connectCalendar,
+                icon: Icon(Icons.event, size: 14, color: c.accent),
+                label: Text(
+                  '구글 캘린더 연결',
+                  style: JbText.caption.copyWith(color: c.text),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: c.divider),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ),
           if (events.isEmpty)
             Text('일정 없음', style: JbText.body.copyWith(color: c.textMuted)),
           for (final e in events)
@@ -449,7 +465,7 @@ class _EventRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final past = !dim && event.end.isBefore(DateTime.now());
+    final past = !dim && !event.allDay && event.end.isBefore(DateTime.now());
     final color = (past || dim) ? c.textMuted : c.text;
 
     return Padding(
@@ -487,7 +503,9 @@ class _EventRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${hhmm(event.start)}  ${event.title}',
+                    event.allDay
+                        ? '종일  ${event.title}'
+                        : '${hhmm(event.start)}  ${event.title}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: JbText.body.copyWith(
@@ -495,10 +513,10 @@ class _EventRow extends StatelessWidget {
                       fontWeight: isNext ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
-                  if (event.isClass && !dim)
+                  if ((event.isClass || event.location != null) && !dim)
                     Text(
                       [
-                        '수업',
+                        if (event.isClass) '수업',
                         if (event.location != null) event.location!,
                         '~${hhmm(event.end)}',
                       ].join(' · '),

@@ -7,15 +7,21 @@ class CalendarEvent {
     required this.title,
     this.location,
     this.isClass = false,
+    this.allDay = false,
   });
 
   final DateTime start;
+
+  /// 하루 종일 일정이면 다음 날 0시 (구글 캘린더 방식)
   final DateTime end;
   final String title;
   final String? location;
 
   /// 시간표에서 자동으로 들어온 수업
   final bool isClass;
+
+  /// 하루 종일 일정 (시간 없이 날짜만)
+  final bool allDay;
 
   /// 시간표 일정은 부를 때마다 새로 만들어져서, 같은 일정인지는 내용으로 비교한다
   bool sameAs(CalendarEvent other) =>
