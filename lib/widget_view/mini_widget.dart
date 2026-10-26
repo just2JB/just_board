@@ -9,7 +9,7 @@ import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
 /// 바탕화면에 떠 있는 미니 위젯.
-/// 크기가 커져도 위쪽 순서(다음 일정 → 추천 순서대로 메모 → 메모 입력, D-day, AI 분석)는 그대로다.
+/// 크기가 커져도 위쪽 순서(다음 일정 → 추천 순서대로 메모 → 메모 입력, D-day, 달력)는 그대로다.
 class MiniWidget extends StatelessWidget {
   const MiniWidget({super.key, required this.mode});
 
@@ -60,15 +60,8 @@ class MiniWidget extends StatelessWidget {
                     _QuickMemo(onSubmit: data.addNote),
                     const SizedBox(height: JbSpace.m),
                     _ddayLine(context, data),
-                    const SizedBox(height: JbSpace.s),
-                    Text(
-                      data.analysis.isEmpty
-                          ? 'AI 분석: 대시보드에서 눌러 줘'
-                          : 'AI 분석: ${data.analysis.summary}',
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: JbText.caption.copyWith(color: c.textMuted),
-                    ),
+                    _divider(c),
+                    _MiniMonth(data: data),
                   ],
                 ],
               ),
@@ -266,4 +259,98 @@ class _QuickMemoState extends State<_QuickMemo> {
     borderRadius: BorderRadius.circular(6),
     borderSide: BorderSide(color: color),
   );
+}
+
+/// L 위젯 맨 아래 이번 달 달력. 일정 있는 날은 점, D-day는 보라 점.
+/// 보기만 한다 (누르면 창이 끌리니까)
+class _MiniMonth extends StatelessWidget {
+  const _MiniMonth({required this.data});
+
+  final SampleData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final today = data.today;
+    final first = DateTime(today.year, today.month);
+    final daysInMonth = DateTime(today.year, today.month + 1, 0).day;
+    final cells = <DateTime?>[
+      for (var i = 0; i < first.weekday - 1; i++) null, // 월요일 시작
+      for (var d = 1; d <= daysInMonth; d++)
+        DateTime(today.year, today.month, d),
+    ];
+    while (cells.length % 7 != 0) {
+      cells.add(null);
+    }
+    final small = JbText.caption.copyWith(fontSize: 10.5, color: c.textMuted);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('${today.month}월', style: JbText.caption.copyWith(color: c.text)),
+        const SizedBox(height: JbSpace.xs),
+        Row(
+          children: [
+            for (final w in ['월', '화', '수', '목', '금', '토', '일'])
+              Expanded(
+                child: Text(w, textAlign: TextAlign.center, style: small),
+              ),
+          ],
+        ),
+        for (var r = 0; r < cells.length; r += 7)
+          SizedBox(
+            height: 24,
+            child: Row(
+              children: [
+                for (final day in cells.sublist(r, r + 7))
+                  Expanded(
+                    child: day == null
+                        ? const SizedBox.shrink()
+                        : _miniDay(c, day, day == today),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _miniDay(JbColors c, DateTime day, bool isToday) {
+    final isDDay = data.isDDay(day);
+    final hasEvents = data.eventsOn(day).isNotEmpty;
+    return Container(
+      margin: const EdgeInsets.all(1),
+      decoration: BoxDecoration(
+        color: isToday ? c.accent.withValues(alpha: 0.3) : null,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            '${day.day}',
+            style: JbText.caption.copyWith(
+              fontSize: 10.5,
+              height: 1.1,
+              color: c.text,
+              fontWeight: isToday ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+          const SizedBox(height: 1),
+          Container(
+            width: isDDay ? 4 : 3,
+            height: isDDay ? 4 : 3,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isDDay
+                  ? c.accent
+                  : hasEvents
+                  ? c.textMuted
+                  : Colors.transparent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
