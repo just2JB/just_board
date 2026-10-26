@@ -1,0 +1,456 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../data/models.dart';
+import '../theme/app_theme.dart';
+import '../theme/tokens.dart';
+import 'link_card.dart';
+import 'links.dart';
+import 'markdown.dart';
+
+typedef NoteEdit = void Function({String? title, String? body});
+
+/// 메모 한 줄: 체크 박스 + 제목(= 할 일) + 내용 표시(≡) + 추천 순위.
+/// [expandable]이면 제목을 눌렀을 때 내용이 아래로 펼쳐진다.
+/// [onEdit]이 있으면 고칠 수 있다: 제목 더블클릭, 펼친 내용 클릭, 우클릭 메뉴.
+class NoteRow extends StatefulWidget {
+  const NoteRow({
+    super.key,
+    required this.note,
+    required this.onToggle,
+    this.rank,
+    this.expandable = false,
+    this.showTag = false,
+    this.onEdit,
+    this.onPin,
+    this.onDelete,
+  });
+
+  final Note note;
+  final VoidCallback onToggle;
+  final int? rank;
+  final bool expandable;
+  final bool showTag;
+  final NoteEdit? onEdit;
+  final VoidCallback? onPin;
+  final VoidCallback? onDelete;
+
+  @override
+  State<NoteRow> createState() => _NoteRowState();
+}
+
+class _NoteRowState extends State<NoteRow> {
+  bool _open = false;
+  bool _editingTitle = false;
+  bool _editingBody = false;
+
+  bool get _editable => widget.onEdit != null;
+
+  void _editTitle() => setState(() => _editingTitle = true);
+
+  void _editBody() => setState(() {
+    _open = true;
+    _editingBody = true;
+  });
+
+  Future<void> _showMenu(TapDownDetails d) async {
+    final note = widget.note;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final pos = RelativeRect.fromRect(
+      d.globalPosition & const Size(1, 1),
+      Offset.zero & overlay.size,
+    );
+    final picked = await showMenu<String>(
+      context: context,
+      position: pos,
+      items: [
+        const PopupMenuItem(value: 'title', height: 32, child: Text('제목 고치기')),
+        PopupMenuItem(
+          value: 'body',
+          height: 32,
+          child: Text(note.hasBody ? '내용 고치기' : '내용 추가'),
+        ),
+        if (widget.onPin != null)
+          PopupMenuItem(
+            value: 'pin',
+            height: 32,
+            child: Text(note.pinned ? '고정 해제' : '고정'),
+          ),
+        if (widget.onDelete != null)
+          const PopupMenuItem(value: 'delete', height: 32, child: Text('삭제')),
+      ],
+    );
+    if (!mounted) return;
+    switch (picked) {
+      case 'title':
+        _editTitle();
+      case 'body':
+        _editBody();
+      case 'pin':
+        widget.onPin!();
+      case 'delete':
+        widget.onDelete!();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final note = widget.note;
+    // 고칠 수 있으면 내용이 없어도 펼쳐서 "내용 추가"를 보여 준다.
+    final canOpen = widget.expandable && (note.hasBody || _editable);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: JbSpace.xs),
+          child: Row(
+            children: [
+              _CheckBox(done: note.done, onTap: widget.onToggle),
+              const SizedBox(width: JbSpace.s),
+              Expanded(
+                child: _editingTitle
+                    ? _InlineEditor(
+                        initial: note.title,
+                        style: JbText.body,
+                        onDone: (text) {
+                          setState(() => _editingTitle = false);
+                          if (text != null) widget.onEdit!(title: text);
+                        },
+                      )
+                    : MouseRegion(
+                        cursor: canOpen
+                            ? SystemMouseCursors.click
+                            : MouseCursor.defer,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: canOpen
+                              ? () => setState(() => _open = !_open)
+                              : null,
+                          onDoubleTap: _editable ? _editTitle : null,
+                          onSecondaryTapDown: _editable ? _showMenu : null,
+                          child: _StrikeText(
+                            note.title,
+                            done: note.done,
+                            bold: _open,
+                          ),
+                        ),
+                      ),
+              ),
+              if (note.pinned) ...[
+                const SizedBox(width: JbSpace.s),
+                Icon(Icons.push_pin, size: 12, color: c.textMuted),
+              ],
+              if (note.hasBody) ...[
+                const SizedBox(width: JbSpace.s),
+                Tooltip(
+                  message: '내용 있음',
+                  child: Icon(Icons.notes, size: 14, color: c.textMuted),
+                ),
+              ],
+              if (widget.showTag) ...[
+                const SizedBox(width: JbSpace.s),
+                Text(
+                  note.tag,
+                  style: JbText.caption.copyWith(color: c.textMuted),
+                ),
+              ],
+              if (widget.rank != null && !note.done) ...[
+                const SizedBox(width: JbSpace.s),
+                RankBadge(rank: widget.rank!),
+              ],
+            ],
+          ),
+        ),
+        AnimatedSize(
+          duration: JbMotion.of(context, JbMotion.memo),
+          curve: JbMotion.curve,
+          alignment: Alignment.topLeft,
+          child: _open && canOpen
+              ? Container(
+                  margin: const EdgeInsets.only(
+                    left: 6,
+                    top: JbSpace.xs,
+                    bottom: JbSpace.s,
+                  ),
+                  padding: const EdgeInsets.only(left: JbSpace.m),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      left: BorderSide(color: c.accent, width: 1.5),
+                    ),
+                  ),
+                  child: _bodyView(context, note),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
+
+  Widget _bodyView(BuildContext context, Note note) {
+    final c = context.colors;
+    final style = JbText.caption.copyWith(color: c.textMuted);
+    if (_editingBody) {
+      return _InlineEditor(
+        initial: note.body,
+        style: style.copyWith(color: c.text),
+        multiline: true,
+        onDone: (text) {
+          setState(() {
+            _editingBody = false;
+            if (text != null && text.trim().isEmpty) _open = false;
+          });
+          if (text != null) widget.onEdit!(body: text);
+        },
+      );
+    }
+    // 링크 카드는 메모 하나에 3개까지만 (많으면 화면이 길어진다)
+    final urls = findUrls(note.body).take(3);
+    final view = note.hasBody
+        ? MarkdownView(
+            note.body,
+            style: style,
+            onToggleTask: _editable
+                ? (line) =>
+                      widget.onEdit!(body: toggleTaskLine(note.body, line))
+                : null,
+          )
+        : Text('+ 내용 추가', style: style.copyWith(fontStyle: FontStyle.italic));
+    final text = _editable
+        ? MouseRegion(
+            cursor: SystemMouseCursors.text,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _editBody,
+              child: SizedBox(width: double.infinity, child: view),
+            ),
+          )
+        : view;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        text,
+        for (final u in urls) LinkCard(url: u),
+      ],
+    );
+  }
+}
+
+/// 그 자리에서 고치는 입력칸.
+/// 한 줄: Enter 저장. 여러 줄: Ctrl+Enter 저장, Enter는 줄바꿈.
+/// Esc는 취소, 다른 곳을 누르면 저장. 취소면 null을 넘긴다.
+class _InlineEditor extends StatefulWidget {
+  const _InlineEditor({
+    required this.initial,
+    required this.style,
+    required this.onDone,
+    this.multiline = false,
+  });
+
+  final String initial;
+  final TextStyle style;
+  final bool multiline;
+  final ValueChanged<String?> onDone;
+
+  @override
+  State<_InlineEditor> createState() => _InlineEditorState();
+}
+
+class _InlineEditorState extends State<_InlineEditor> {
+  late final _controller = TextEditingController(text: widget.initial);
+  final _focus = FocusNode();
+  bool _finished = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _finish(save: true);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focus.requestFocus();
+      _controller.selection = widget.multiline
+          ? TextSelection.collapsed(offset: _controller.text.length)
+          : TextSelection(baseOffset: 0, extentOffset: _controller.text.length);
+    });
+  }
+
+  void _finish({required bool save}) {
+    if (_finished) return;
+    _finished = true;
+    widget.onDone(save ? _controller.text : null);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            _finish(save: false),
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): () =>
+            _finish(save: true),
+      },
+      child: TextField(
+        controller: _controller,
+        focusNode: _focus,
+        style: widget.style,
+        cursorColor: c.accent,
+        maxLines: widget.multiline ? null : 1,
+        minLines: widget.multiline ? 2 : 1,
+        keyboardType: widget.multiline
+            ? TextInputType.multiline
+            : TextInputType.text,
+        onSubmitted: widget.multiline ? null : (_) => _finish(save: true),
+        decoration: InputDecoration(
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: JbSpace.s,
+            vertical: JbSpace.xs + 2,
+          ),
+          hintText: widget.multiline ? '내용 (Ctrl+Enter 저장, Esc 취소)' : null,
+          hintStyle: JbText.caption.copyWith(color: c.textMuted),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6),
+            borderSide: BorderSide(color: c.divider),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(6),
+            borderSide: BorderSide(color: c.accent),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 보라색 동그라미 안의 추천 순위 숫자
+class RankBadge extends StatelessWidget {
+  const RankBadge({super.key, required this.rank});
+
+  final int rank;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: 18,
+      height: 18,
+      alignment: Alignment.center,
+      // 채우지 않고 얇은 테두리만: 목록에서 튀지 않게
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: c.accent.withValues(alpha: 0.45)),
+      ),
+      child: Text(
+        '$rank',
+        style: JbText.caption.copyWith(
+          fontSize: 10,
+          color: c.accent,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _CheckBox extends StatelessWidget {
+  const _CheckBox({required this.done, required this.onTap});
+
+  final bool done;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: JbMotion.of(context, JbMotion.check),
+          curve: JbMotion.curve,
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(
+            color: done ? c.accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: done ? c.accent : c.textMuted),
+          ),
+          child: done ? Icon(Icons.check, size: 11, color: c.background) : null,
+        ),
+      ),
+    );
+  }
+}
+
+/// 체크하면 왼쪽에서 오른쪽으로 줄이 그어진다 (200ms)
+class _StrikeText extends StatelessWidget {
+  const _StrikeText(this.text, {required this.done, this.bold = false});
+
+  final String text;
+  final bool done;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: done ? 1 : 0),
+      duration: JbMotion.of(context, JbMotion.check),
+      curve: JbMotion.curve,
+      builder: (context, t, _) => Align(
+        alignment: Alignment.centerLeft,
+        child: Stack(
+          children: [
+            Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: JbText.body.copyWith(
+                color: Color.lerp(c.text, c.textMuted, t),
+                fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+              ),
+            ),
+            Positioned.fill(
+              child: CustomPaint(painter: _StrikePainter(t, c.textMuted)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StrikePainter extends CustomPainter {
+  _StrikePainter(this.progress, this.color);
+
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress == 0) return;
+    final y = size.height / 2 + 1;
+    canvas.drawLine(
+      Offset(0, y),
+      Offset(size.width * progress, y),
+      Paint()
+        ..color = color
+        ..strokeWidth = 1.2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_StrikePainter old) =>
+      old.progress != progress || old.color != color;
+}
