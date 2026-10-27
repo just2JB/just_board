@@ -14,6 +14,7 @@ typedef NoteEdit = void Function({String? title, String? body});
 /// 메모 한 줄: 체크 박스 + 제목(= 할 일) + 내용 표시(≡) + 추천 순위.
 /// [expandable]이면 제목을 눌렀을 때 내용이 아래로 펼쳐진다.
 /// [onEdit]이 있으면 고칠 수 있다: 제목 더블클릭, 펼친 내용 클릭, 우클릭 메뉴.
+/// [onSelect]가 있으면 펼치는 대신 고르기만 한다 (내용은 옆 칸에서 본다).
 class NoteRow extends StatefulWidget {
   const NoteRow({
     super.key,
@@ -24,6 +25,8 @@ class NoteRow extends StatefulWidget {
     this.onEdit,
     this.onPin,
     this.onDelete,
+    this.onSelect,
+    this.selected = false,
   });
 
   final Note note;
@@ -33,6 +36,8 @@ class NoteRow extends StatefulWidget {
   final NoteEdit? onEdit;
   final VoidCallback? onPin;
   final VoidCallback? onDelete;
+  final VoidCallback? onSelect;
+  final bool selected;
 
   @override
   State<NoteRow> createState() => _NoteRowState();
@@ -62,6 +67,10 @@ class _NoteRowState extends State<NoteRow> {
         if (canOpen) _open = !_open;
         _editingTitle = true;
       });
+      return;
+    }
+    if (widget.onSelect case final select?) {
+      select();
       return;
     }
     if (canOpen) setState(() => _open = !_open);
@@ -104,6 +113,11 @@ class _NoteRowState extends State<NoteRow> {
       case 'title':
         _editTitle();
       case 'body':
+        // 옆 칸에서 내용을 보는 목록이면 고르기만 한다
+        if (widget.onSelect case final select?) {
+          select();
+          return;
+        }
         _editBody();
       case 'pin':
         widget.onPin!();
@@ -118,19 +132,27 @@ class _NoteRowState extends State<NoteRow> {
     final note = widget.note;
     // 고칠 수 있으면 내용이 없어도 펼쳐서 "내용 추가"를 보여 준다.
     final canOpen = widget.expandable && (note.hasBody || _editable);
+    final selectable = widget.onSelect != null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: JbSpace.xs),
+        Container(
+          padding: EdgeInsets.symmetric(
+            vertical: JbSpace.xs,
+            horizontal: selectable ? JbSpace.s : 0,
+          ),
+          decoration: BoxDecoration(
+            color: widget.selected ? c.accent.withValues(alpha: 0.12) : null,
+            borderRadius: BorderRadius.circular(6),
+          ),
           child: Row(
             children: [
               _CheckBox(done: note.done, onTap: widget.onToggle),
               const SizedBox(width: JbSpace.s),
               Expanded(
                 child: _editingTitle
-                    ? _InlineEditor(
+                    ? InlineEditor(
                         initial: note.title,
                         style: JbText.body,
                         onDone: (text) {
@@ -139,12 +161,12 @@ class _NoteRowState extends State<NoteRow> {
                         },
                       )
                     : MouseRegion(
-                        cursor: canOpen
+                        cursor: canOpen || selectable
                             ? SystemMouseCursors.click
                             : MouseCursor.defer,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: canOpen || _editable
+                          onTap: canOpen || _editable || selectable
                               ? () => _onTitleTap(canOpen)
                               : null,
                           onSecondaryTapDown: _editable ? _showMenu : null,
@@ -203,7 +225,7 @@ class _NoteRowState extends State<NoteRow> {
     final c = context.colors;
     final style = JbText.caption.copyWith(color: c.textMuted);
     if (_editingBody) {
-      return _InlineEditor(
+      return InlineEditor(
         initial: note.body,
         style: style.copyWith(color: c.text),
         multiline: true,
@@ -251,24 +273,27 @@ class _NoteRowState extends State<NoteRow> {
 /// 그 자리에서 고치는 입력칸.
 /// 한 줄: Enter 저장. 여러 줄: Ctrl+Enter 저장, Enter는 줄바꿈.
 /// Esc는 취소, 다른 곳을 누르면 저장. 취소면 null을 넘긴다.
-class _InlineEditor extends StatefulWidget {
-  const _InlineEditor({
+class InlineEditor extends StatefulWidget {
+  const InlineEditor({
+    super.key,
     required this.initial,
     required this.style,
     required this.onDone,
     this.multiline = false,
+    this.minLines = 2,
   });
 
   final String initial;
   final TextStyle style;
   final bool multiline;
+  final int minLines;
   final ValueChanged<String?> onDone;
 
   @override
-  State<_InlineEditor> createState() => _InlineEditorState();
+  State<InlineEditor> createState() => _InlineEditorState();
 }
 
-class _InlineEditorState extends State<_InlineEditor> {
+class _InlineEditorState extends State<InlineEditor> {
   late final _controller = TextEditingController(text: widget.initial);
   final _focus = FocusNode();
   bool _finished = false;
@@ -317,7 +342,7 @@ class _InlineEditorState extends State<_InlineEditor> {
         style: widget.style,
         cursorColor: c.accent,
         maxLines: widget.multiline ? null : 1,
-        minLines: widget.multiline ? 2 : 1,
+        minLines: widget.multiline ? widget.minLines : 1,
         keyboardType: widget.multiline
             ? TextInputType.multiline
             : TextInputType.text,

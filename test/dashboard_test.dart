@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_board/common/link_card.dart';
 import 'package:just_board/common/links.dart';
+import 'package:just_board/common/note_row.dart';
 import 'package:just_board/dashboard/dashboard_page.dart';
+import 'package:just_board/dashboard/note_detail.dart';
 import 'package:just_board/data/sample_data.dart';
 import 'package:just_board/theme/app_theme.dart';
 
@@ -50,7 +52,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('메모 제목은 더블클릭으로, 내용은 펼쳐서 고친다', (tester) async {
+  testWidgets('메모를 고르면 오른쪽에서 내용을 쓰고, 제목은 목록에서 더블클릭', (tester) async {
     tester.view.physicalSize = const Size(1100, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -63,32 +65,44 @@ void main() {
         home: const Material(child: DashboardPage()),
       ),
     );
+    expect(find.byType(NoteDetail), findsNothing);
 
-    // 제목 더블클릭 → 고치고 Enter
-    final title = find.text('알고리즘 복습').last;
-    await tester.tap(title, warnIfMissed: false);
-    await tester.pump(const Duration(milliseconds: 50));
-    await tester.tap(title, warnIfMissed: false);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, '알고리즘 3장 복습');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expect(note.title, '알고리즘 3장 복습');
-
-    // 펼치면 "내용 추가" → 누르고 쓰고 Ctrl+Enter
-    // 한 번 누르기는 더블클릭인지 300ms 기다린 뒤에 펼쳐진다.
-    await tester.tap(find.text('알고리즘 3장 복습').last, warnIfMissed: false);
+    // 고르면 오른쪽에 열리고, 내용이 없으니 바로 쓰기 칸
+    await tester.tap(find.text('알고리즘 복습'), warnIfMissed: false);
     await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('+ 내용 추가'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, '정렬, 분할 정복');
+    final bodyEditor = find.descendant(
+      of: find.byType(NoteDetail),
+      matching: find.byType(TextField),
+    );
+    expect(bodyEditor, findsOneWidget);
+    await tester.enterText(bodyEditor, '정렬, 분할 정복');
     await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
     await tester.pumpAndSettle();
     expect(note.body, '정렬, 분할 정복');
-    expect(note.hasBody, isTrue);
+    expect(find.text('정렬, 분할 정복'), findsOneWidget);
+
+    // 목록에서 제목 더블클릭 → 고치고 Enter
+    final title = find.descendant(
+      of: find.byType(NoteRow),
+      matching: find.text('알고리즘 복습'),
+    );
+    await tester.tap(title, warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(title, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(NoteRow),
+        matching: find.byType(TextField),
+      ),
+      '알고리즘 3장 복습',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(note.title, '알고리즘 3장 복습');
     expect(tester.takeException(), isNull);
 
     // 내용에 주소를 넣으면 짧은 링크와 북마크 카드가 붙는다.
@@ -96,6 +110,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LinkCard), findsOneWidget);
     expect(find.textContaining('example.com/algo/ch3'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('새 메모를 넣으면 바로 골라서 내용을 쓴다', (tester) async {
+    tester.view.physicalSize = const Size(1100, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: const Material(child: DashboardPage()),
+      ),
+    );
+    final input = find.widgetWithText(TextField, '+ 새 메모 (제목이 곧 할 일)');
+    await tester.enterText(input, '장보기');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(NoteDetail), matching: find.text('장보기')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(NoteDetail),
+        matching: find.byType(TextField),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -111,6 +154,7 @@ void main() {
         home: const Material(child: DashboardPage()),
       ),
     );
+    // 목록에서 고르면 오른쪽에 내용이 마크다운으로 그려진다
     await tester.tap(find.text('만취 회의 안건').last, warnIfMissed: false);
     await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
     await tester.pumpAndSettle();
