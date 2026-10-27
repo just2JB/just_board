@@ -139,8 +139,9 @@ class _NoteRowState extends State<NoteRow> {
       children: [
         Container(
           padding: EdgeInsets.symmetric(
-            vertical: JbSpace.xs,
-            horizontal: selectable ? JbSpace.s : 0,
+            // 고르는 목록에서는 한 줄을 크게
+            vertical: selectable ? JbSpace.m + 2 : JbSpace.xs,
+            horizontal: selectable ? JbSpace.m : 0,
           ),
           decoration: BoxDecoration(
             color: widget.selected ? c.accent.withValues(alpha: 0.12) : null,
@@ -174,6 +175,7 @@ class _NoteRowState extends State<NoteRow> {
                             note.title,
                             done: note.done,
                             bold: _open,
+                            size: selectable ? 15 : null,
                           ),
                         ),
                       ),
@@ -431,11 +433,17 @@ class _CheckBox extends StatelessWidget {
 
 /// 체크하면 왼쪽에서 오른쪽으로 줄이 그어진다 (200ms)
 class _StrikeText extends StatelessWidget {
-  const _StrikeText(this.text, {required this.done, this.bold = false});
+  const _StrikeText(
+    this.text, {
+    required this.done,
+    this.bold = false,
+    this.size,
+  });
 
   final String text;
   final bool done;
   final bool bold;
+  final double? size;
 
   @override
   Widget build(BuildContext context) {
@@ -454,6 +462,7 @@ class _StrikeText extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: JbText.body.copyWith(
                 color: Color.lerp(c.text, c.textMuted, t),
+                fontSize: size,
                 fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
               ),
             ),

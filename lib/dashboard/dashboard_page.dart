@@ -18,7 +18,8 @@ import 'quick_add.dart';
 
 const _live = live;
 
-/// 왼쪽은 달력 → 일정 → D-day, 가운데는 AI 분석과 메모 목록, 오른쪽은 고른 메모 내용.
+/// 왼쪽은 달력 → 일정, 오른쪽은 메모 목록. 메모를 고르면 그 오른쪽에 내용 칸이 열린다.
+/// AI 일정 분석은 오른쪽 아래 떠 있는 버튼 (올리면 결과, 누르면 분석).
 /// 창이 좁으면 한 줄로 쌓고, 메모는 그 자리에서 펼친다.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -39,32 +40,46 @@ class DashboardPage extends StatelessWidget {
               listenable: data,
               builder: (context, _) => data.needsLogin
                   ? const LoginCard()
-                  : LayoutBuilder(
-                      builder: (context, box) => box.maxWidth >= 900
-                          ? const Padding(
-                              padding: EdgeInsets.all(JbSpace.l),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  SizedBox(width: 300, child: _LeftColumn()),
-                                  SizedBox(width: JbSpace.l),
-                                  Expanded(child: _MemoPane()),
-                                ],
-                              ),
-                            )
-                          : const SingleChildScrollView(
-                              padding: EdgeInsets.all(JbSpace.l),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  _AnalysisCard(),
-                                  SizedBox(height: JbSpace.l),
-                                  _LeftColumn(scroll: false),
-                                  SizedBox(height: JbSpace.l),
-                                  _NotesCard(),
-                                ],
-                              ),
-                            ),
+                  : Stack(
+                      children: [
+                        Positioned.fill(
+                          child: LayoutBuilder(
+                            builder: (context, box) => box.maxWidth >= 900
+                                ? const Padding(
+                                    padding: EdgeInsets.all(JbSpace.l),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        SizedBox(
+                                          width: 300,
+                                          child: _LeftColumn(),
+                                        ),
+                                        SizedBox(width: JbSpace.l),
+                                        Expanded(child: _MemoPane()),
+                                      ],
+                                    ),
+                                  )
+                                : const SingleChildScrollView(
+                                    padding: EdgeInsets.all(JbSpace.l),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        _LeftColumn(scroll: false),
+                                        SizedBox(height: JbSpace.l),
+                                        _NotesCard(),
+                                      ],
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const Positioned(
+                          right: JbSpace.l,
+                          bottom: JbSpace.l,
+                          child: _AnalysisFab(),
+                        ),
+                      ],
                     ),
             ),
           ),
@@ -74,7 +89,7 @@ class DashboardPage extends StatelessWidget {
   }
 }
 
-/// 달력(위) → 일정 → 다가오는 D-day. 넓은 화면에서는 이 칸만 따로 스크롤한다.
+/// 달력(위) → 일정. 넓은 화면에서는 이 칸만 따로 스크롤한다.
 class _LeftColumn extends StatelessWidget {
   const _LeftColumn({this.scroll = true});
 
@@ -88,8 +103,6 @@ class _LeftColumn extends StatelessWidget {
         MonthCalendar(),
         SizedBox(height: JbSpace.l),
         _ScheduleCard(),
-        SizedBox(height: JbSpace.l),
-        _DDayCard(),
       ],
     );
     return scroll ? const SingleChildScrollView(child: column) : column;
@@ -177,8 +190,8 @@ class _TitleBar extends StatelessWidget {
           ),
           _BarButton(
             icon: Icons.close,
-            tooltip: '닫기 (위젯으로)',
-            onTap: window.toggleDashboard,
+            tooltip: '닫기 (트레이로)',
+            onTap: window.closeToTray,
           ),
         ],
       ),
@@ -207,8 +220,8 @@ class _BarButton extends StatelessWidget {
   }
 }
 
-/// 버튼을 누를 때만 도는 AI 일정 분석 (Codex CLI).
-/// 다른 카드와 같은 바탕에 왼쪽 보라 줄 하나만. 시선을 뺏지 않게.
+/// AI 일정 분석 결과. 떠 있는 분석 버튼에 마우스를 올리면 보인다.
+/// 다른 카드와 같은 바탕에 왼쪽 보라 줄 하나만.
 class _AnalysisCard extends StatelessWidget {
   const _AnalysisCard();
 
@@ -257,22 +270,18 @@ class _AnalysisCard extends StatelessWidget {
               Text('AI 일정 분석', style: muted),
               if (at != null) Text('  ·  ${_ago(at)}', style: muted),
               const Spacer(),
-              TextButton.icon(
-                onPressed: data.analyzing ? null : data.analyze,
-                icon: Icon(Icons.auto_awesome, size: 14, color: c.accent),
-                label: Text(
-                  data.analyzing ? '분석 중… (1분쯤)' : (a.isEmpty ? '분석' : '다시 분석'),
-                  style: JbText.caption.copyWith(color: c.text),
-                ),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
+              Text(
+                data.analyzing
+                    ? '분석 중… (1분쯤)'
+                    : (a.isEmpty ? '누르면 분석' : '누르면 다시 분석'),
+                style: JbText.caption.copyWith(color: c.accent),
               ),
             ],
           ),
+          const SizedBox(height: JbSpace.xs),
           if (a.isEmpty)
             Text(
-              '누르면 앞으로 7일 일정과 남은 메모를 보고 정리해 줘.',
+              '앞으로 7일 일정과 남은 메모를 보고 정리해 줘.',
               style: JbText.body.copyWith(color: c.textMuted),
             )
           else ...[
@@ -319,6 +328,77 @@ class _AnalysisCard extends StatelessWidget {
     if (m < 60) return '$m분 전';
     if (m < 60 * 24) return '${m ~/ 60}시간 전';
     return '${at.month}/${at.day}';
+  }
+}
+
+/// 오른쪽 아래 떠 있는 AI 분석 버튼.
+/// 마우스를 올리면 위에 분석 결과 카드, 누르면 분석을 돌린다.
+class _AnalysisFab extends StatefulWidget {
+  const _AnalysisFab();
+
+  @override
+  State<_AnalysisFab> createState() => _AnalysisFabState();
+}
+
+class _AnalysisFabState extends State<_AnalysisFab> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) => _live(_build);
+
+  Widget _build(BuildContext context) {
+    final c = context.colors;
+    final data = SampleData.instance;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (_hover) ...[
+            const SizedBox(width: 360, child: _AnalysisCard()),
+            // 카드와 버튼 사이 틈에서도 마우스가 빠지지 않게 투명하게 채운다
+            Container(width: 360, height: JbSpace.s, color: Colors.transparent),
+          ],
+          MouseRegion(
+            cursor: data.analyzing
+                ? SystemMouseCursors.basic
+                : SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: data.analyzing ? null : data.analyze,
+              child: Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.accent,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.3),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: data.analyzing
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: c.background,
+                        ),
+                      )
+                    : Icon(Icons.auto_awesome, size: 22, color: c.background),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -640,9 +720,9 @@ class _NotesCardState extends State<_NotesCard> {
   );
 }
 
-/// 넓은 화면의 메모 칸.
-/// 가운데: AI 분석 → 메모 목록(카드 없이 줄로) → 맨 아래 새 메모 칸.
-/// 오른쪽: 목록에서 고른 메모의 내용. 새 메모를 넣으면 바로 골라서 내용을 쓴다.
+/// 넓은 화면의 메모 칸: 메모 목록(카드 없이 줄로) → 맨 아래 새 메모 칸.
+/// 안 골랐으면 목록이 오른쪽 끝까지 차지하고, 고르면 오른쪽에 내용 칸이 열린다.
+/// 새 메모를 넣으면 바로 골라서 내용을 쓴다.
 class _MemoPane extends StatefulWidget {
   const _MemoPane();
 
@@ -683,8 +763,6 @@ class _MemoPaneState extends State<_MemoPane> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _AnalysisCard(),
-              const SizedBox(height: JbSpace.l),
               const Text('메모', style: JbText.cardTitle),
               const SizedBox(height: JbSpace.s),
               Expanded(
@@ -710,26 +788,34 @@ class _MemoPaneState extends State<_MemoPane> {
               ),
               if (data.lastDeleted case final gone?) _UndoBar(note: gone),
               const SizedBox(height: JbSpace.s),
-              _NewNoteField(
-                controller: _controller,
-                onSubmitted: (text) {
-                  final n = data.addNote(text);
-                  _controller.clear();
-                  if (n != null) _select(n);
-                },
+              Padding(
+                // 안 골랐을 때는 오른쪽 아래 분석 버튼과 겹치지 않게 비운다
+                padding: EdgeInsets.only(right: selected == null ? 64 : 0),
+                child: _NewNoteField(
+                  controller: _controller,
+                  onSubmitted: (text) {
+                    final n = data.addNote(text);
+                    _controller.clear();
+                    if (n != null) _select(n);
+                  },
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: JbSpace.l),
-        VerticalDivider(width: 1, color: c.divider),
-        const SizedBox(width: JbSpace.l),
-        Expanded(
-          flex: 5,
-          child: selected == null
-              ? Center(child: Text('메모를 고르면 여기서 내용을 보고 쓸 수 있어', style: muted))
-              : NoteDetail(key: ValueKey(selected.id), note: selected),
-        ),
+        if (selected != null) ...[
+          const SizedBox(width: JbSpace.l),
+          VerticalDivider(width: 1, color: c.divider),
+          const SizedBox(width: JbSpace.l),
+          Expanded(
+            flex: 5,
+            child: NoteDetail(
+              key: ValueKey(selected.id),
+              note: selected,
+              onClose: () => setState(() => _selectedId = null),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -860,38 +946,4 @@ class _NewNoteField extends StatelessWidget {
     borderRadius: BorderRadius.circular(6),
     borderSide: BorderSide(color: color),
   );
-}
-
-class _DDayCard extends StatelessWidget {
-  const _DDayCard();
-
-  @override
-  Widget build(BuildContext context) => _live(_build);
-
-  Widget _build(BuildContext context) {
-    final c = context.colors;
-    final data = SampleData.instance;
-    final today = DateTime.now();
-
-    return DashCard(
-      title: '다가오는 것',
-      child: Column(
-        children: [
-          for (final d in data.ddays.where((d) => d.daysLeft(today) >= 0))
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: JbSpace.xs),
-              child: Row(
-                children: [
-                  Expanded(child: Text(d.name, style: JbText.body)),
-                  Text(
-                    dLabel(d.daysLeft(today)),
-                    style: JbText.pixel.copyWith(color: c.text),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }

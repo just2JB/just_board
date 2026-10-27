@@ -1,9 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_board/common/link_card.dart';
 import 'package:just_board/common/links.dart';
+import 'package:just_board/common/markdown_editing.dart';
 import 'package:just_board/common/note_row.dart';
 import 'package:just_board/dashboard/dashboard_page.dart';
 import 'package:just_board/dashboard/note_detail.dart';
@@ -67,22 +67,15 @@ void main() {
     );
     expect(find.byType(NoteDetail), findsNothing);
 
-    // 고르면 오른쪽에 열리고, 내용이 없으니 바로 쓰기 칸
+    // 고르면 오른쪽에 열리고, 누를 필요 없이 바로 쓴다. 잠깐 멈추면 저장
     await tester.tap(find.text('알고리즘 복습'), warnIfMissed: false);
     await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
     await tester.pumpAndSettle();
-    final bodyEditor = find.descendant(
-      of: find.byType(NoteDetail),
-      matching: find.byType(TextField),
-    );
+    final bodyEditor = find.byKey(const ValueKey('note-body'));
     expect(bodyEditor, findsOneWidget);
     await tester.enterText(bodyEditor, '정렬, 분할 정복');
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
     expect(note.body, '정렬, 분할 정복');
-    expect(find.text('정렬, 분할 정복'), findsOneWidget);
 
     // 목록에서 제목 더블클릭 → 고치고 Enter
     final title = find.descendant(
@@ -128,22 +121,22 @@ void main() {
     await tester.enterText(input, '장보기');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: find.byType(NoteDetail), matching: find.text('장보기')),
-      findsOneWidget,
+    expect(find.byType(NoteDetail), findsOneWidget);
+    final title = tester.widget<TextField>(
+      find.byKey(const ValueKey('note-title')),
     );
-    expect(
-      find.descendant(
-        of: find.byType(NoteDetail),
-        matching: find.byType(TextField),
-      ),
-      findsOneWidget,
+    expect(title.controller!.text, '장보기');
+    // 내용이 비어 있으니 내용 칸에 바로 커서
+    final body = tester.widget<TextField>(
+      find.byKey(const ValueKey('note-body')),
     );
+    expect(body.focusNode!.hasFocus, isTrue);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('마크다운 체크 박스를 누르면 원문이 바뀐다', (tester) async {
-    tester.view.physicalSize = const Size(1100, 720);
+    // 좁은 창에서는 메모를 그 자리에서 펼쳐 마크다운으로 그린다
+    tester.view.physicalSize = const Size(800, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final note = SampleData.instance.noteById('n2')!;
@@ -154,7 +147,6 @@ void main() {
         home: const Material(child: DashboardPage()),
       ),
     );
-    // 목록에서 고르면 오른쪽에 내용이 마크다운으로 그려진다
     await tester.tap(find.text('만취 회의 안건').last, warnIfMissed: false);
     await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
     await tester.pumpAndSettle();
@@ -170,5 +162,39 @@ void main() {
     expect(note.body, contains('- [x] **회비**'));
     expect(find.byType(TextField), findsOneWidget, reason: '편집으로 안 넘어감');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('쓰는 동안 마크다운 모양이 입혀진다', (tester) async {
+    late TextSpan span;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            final controller = MarkdownEditingController(
+              text: '## 제목\n- [x] 끝난 일\n**굵게** 보통',
+              accent: Colors.purple,
+              muted: Colors.grey,
+            );
+            span = controller.buildTextSpan(
+              context: context,
+              style: const TextStyle(fontSize: 13),
+              withComposing: false,
+            );
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    TextStyle? styleOf(String part) => span.children!
+        .cast<TextSpan>()
+        .firstWhere((s) => s.text!.contains(part))
+        .style;
+    expect(styleOf('제목')!.fontWeight, FontWeight.w700);
+    expect(styleOf('제목')!.fontSize, greaterThan(13));
+    expect(styleOf('끝난 일')!.decoration, TextDecoration.lineThrough);
+    expect(styleOf('굵게')!.fontWeight, FontWeight.w700);
+    expect(styleOf(' 보통')!.fontWeight, isNot(FontWeight.w700));
+    // 기호를 지우지 않아서 글자 수가 원문과 같다
+    expect(span.toPlainText(), '## 제목\n- [x] 끝난 일\n**굵게** 보통');
   });
 }
