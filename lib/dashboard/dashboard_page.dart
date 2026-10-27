@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../app/platform.dart';
 import '../app/window_mode.dart';
 import '../common/dash_card.dart';
 import '../common/fade_in.dart';
@@ -75,11 +76,13 @@ class DashboardPage extends StatelessWidget {
                                   ),
                           ),
                         ),
-                        const Positioned(
-                          right: JbSpace.l,
-                          bottom: JbSpace.l,
-                          child: _AnalysisFab(),
-                        ),
+                        // AI 분석은 노트북의 Codex로만 돈다
+                        if (isDesktop)
+                          const Positioned(
+                            right: JbSpace.l,
+                            bottom: JbSpace.l,
+                            child: _AnalysisFab(),
+                          ),
                       ],
                     ),
             ),
@@ -123,8 +126,8 @@ class _TitleBar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: DragToMoveArea(
-              child: Padding(
+            child: _dragArea(
+              Padding(
                 padding: const EdgeInsets.symmetric(horizontal: JbSpace.l),
                 child: LayoutBuilder(
                   builder: (context, box) => Row(
@@ -184,21 +187,27 @@ class _TitleBar extends StatelessWidget {
               ),
             ),
           ),
-          _BarButton(
-            icon: Icons.picture_in_picture_alt_outlined,
-            tooltip: '위젯으로',
-            onTap: window.toggleDashboard,
-          ),
-          _BarButton(
-            icon: Icons.close,
-            tooltip: '닫기 (트레이로)',
-            onTap: window.closeToTray,
-          ),
+          if (isDesktop) ...[
+            _BarButton(
+              icon: Icons.picture_in_picture_alt_outlined,
+              tooltip: '위젯으로',
+              onTap: window.toggleDashboard,
+            ),
+            _BarButton(
+              icon: Icons.close,
+              tooltip: '닫기 (트레이로)',
+              onTap: window.closeToTray,
+            ),
+          ],
         ],
       ),
     );
   }
 }
+
+/// 노트북에서는 제목 줄을 끌어 창을 옮긴다. 폰에는 옮길 창이 없다
+Widget _dragArea(Widget child) =>
+    isDesktop ? DragToMoveArea(child: child) : child;
 
 class _BarButton extends StatelessWidget {
   const _BarButton({

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../app/platform.dart';
 import 'ai_analysis.dart';
 import 'google_calendar.dart';
 import 'models.dart';
@@ -188,7 +189,9 @@ class SampleData extends ChangeNotifier {
   Future<void> start() async {
     await Remote.init();
     await GoogleCalendar.init();
-    if (Remote.configured) analysis = await AiAnalyzer.load() ?? Analysis.empty;
+    if (Remote.configured && isDesktop) {
+      analysis = await AiAnalyzer.load() ?? Analysis.empty;
+    }
     if (needsLogin) {
       _clearPersonal();
     } else if (usingRemote) {

@@ -7,6 +7,7 @@ import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import '../widget_view/mini_widget.dart';
+import 'platform.dart';
 import 'window_mode.dart';
 
 class JustBoardApp extends StatelessWidget {
@@ -20,9 +21,22 @@ class JustBoardApp extends StatelessWidget {
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       themeMode: ThemeMode.dark, // 다크 기본. 설정 화면은 나중에
-      home: const _Shell(),
+      home: isDesktop ? const _Shell() : const _MobileShell(),
     );
   }
+}
+
+/// 폰: 창 모드 없이 대시보드 하나. 폰 전용 화면은 다음 단계에서 바꾼다.
+class _MobileShell extends StatelessWidget {
+  const _MobileShell();
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.colors.background,
+    child: const SafeArea(
+      child: Material(type: MaterialType.transparency, child: DashboardPage()),
+    ),
+  );
 }
 
 class _Shell extends StatefulWidget {
