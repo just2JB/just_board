@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_board/app/platform.dart';
 import 'package:just_board/common/link_card.dart';
 import 'package:just_board/common/links.dart';
 import 'package:just_board/common/markdown_editing.dart';
@@ -12,6 +13,24 @@ import 'package:just_board/theme/app_theme.dart';
 
 void main() {
   setUpAll(() => LinkPreviews.enabled = false);
+
+  testWidgets('폰에서는 창 버튼과 AI 분석 버튼 없이 그려진다', (tester) async {
+    debugDesktopOverride = false;
+    addTearDown(() => debugDesktopOverride = null);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: const Material(child: DashboardPage()),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('위젯으로'), findsNothing);
+    expect(find.byIcon(Icons.auto_awesome), findsNothing);
+  });
 
   testWidgets('대시보드가 레이아웃 오류 없이 그려진다', (tester) async {
     tester.view.physicalSize = const Size(1100, 720);

@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Supabase와 구글 캘린더. 디버그 빌드에만 자동으로 들어가서 직접 적는다 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="just_board"
         android:name="${applicationName}"

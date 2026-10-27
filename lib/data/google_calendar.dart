@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 
+import '../app/platform.dart';
 import '../common/links.dart';
 import 'models.dart';
 
@@ -21,7 +22,9 @@ class GoogleCalendar {
   static const _api =
       'https://www.googleapis.com/calendar/v3/calendars/primary';
 
+  /// 폰 로그인은 3단계에서 따로 붙인다. 지금은 노트북에서만
   static bool get configured =>
+      isDesktop &&
       _clientId.endsWith('.apps.googleusercontent.com') &&
       _clientSecret.isNotEmpty;
 
