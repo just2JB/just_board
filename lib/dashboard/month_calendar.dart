@@ -38,7 +38,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
       _month = _firstOf(data.selectedDay);
     }
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    final lead = _month.weekday - 1; // 월요일 시작
+    final lead = _month.weekday % 7; // 일요일 시작
     final cells = <DateTime?>[
       for (var i = 0; i < lead; i++) null,
       for (var d = 1; d <= daysInMonth; d++)
@@ -65,7 +65,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
         children: [
           Row(
             children: [
-              for (final w in ['월', '화', '수', '목', '금', '토', '일'])
+              for (final w in ['일', '월', '화', '수', '목', '금', '토'])
                 Expanded(
                   child: Text(
                     w,
