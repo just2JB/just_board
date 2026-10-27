@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../common/dash_card.dart';
+import '../common/fade_in.dart';
 import '../common/live.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
@@ -24,9 +25,6 @@ class _MonthCalendarState extends State<MonthCalendar> {
       setState(() => _month = DateTime(_month.year, _month.month + months));
 
   DateTime? _lastSelected;
-  // 달이 바뀐 방향으로 미끄러지게 지난번에 그린 달을 기억한다
-  DateTime? _drawnMonth;
-  int _dir = 1;
 
   @override
   Widget build(BuildContext context) => live(_build);
@@ -40,11 +38,6 @@ class _MonthCalendarState extends State<MonthCalendar> {
       _lastSelected = data.selectedDay;
       _month = _firstOf(data.selectedDay);
     }
-    if (_drawnMonth case final drawn? when drawn != _month) {
-      _dir = _month.isAfter(drawn) ? 1 : -1;
-    }
-    _drawnMonth = _month;
-    final motion = JbMotion.of(context, JbMotion.open);
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
     final lead = _month.weekday % 7; // 일요일 시작
     final cells = <DateTime?>[
@@ -60,17 +53,10 @@ class _MonthCalendarState extends State<MonthCalendar> {
       header: Row(
         children: [
           Expanded(
-            child: AnimatedSwitcher(
-              duration: motion,
-              switchInCurve: JbMotion.curve,
-              switchOutCurve: JbMotion.curve,
-              layoutBuilder: (current, previous) => Stack(
-                alignment: Alignment.centerLeft,
-                children: [...previous, ?current],
-              ),
+            child: FadeIn(
+              key: ValueKey(_month),
               child: Text(
                 '${_month.year}년 ${_month.month}월',
-                key: ValueKey(_month),
                 style: JbText.cardTitle,
               ),
             ),
@@ -98,58 +84,30 @@ class _MonthCalendarState extends State<MonthCalendar> {
           ),
           const SizedBox(height: JbSpace.xs),
           // 달을 넘기면 옆으로 밀려나고, 5주↔6주 높이도 부드럽게 바뀐다
-          AnimatedSize(
-            duration: motion,
-            curve: JbMotion.curve,
-            alignment: Alignment.topCenter,
-            child: ClipRect(
-              child: AnimatedSwitcher(
-                duration: motion,
-                switchInCurve: JbMotion.curve,
-                switchOutCurve: JbMotion.curve,
-                transitionBuilder: (child, anim) {
-                  final incoming = child.key == ValueKey(_month);
-                  final from = Offset(incoming ? 0.25 * _dir : -0.25 * _dir, 0);
-                  return FadeTransition(
-                    opacity: anim,
-                    child: SlideTransition(
-                      position: Tween(
-                        begin: from,
-                        end: Offset.zero,
-                      ).animate(anim),
-                      child: child,
+          FadeIn(
+            key: ValueKey(_month),
+            child: Column(
+              children: [
+                // GridView는 IntrinsicHeight 안에서 깨져서 Row로 직접 그린다.
+                for (var r = 0; r < cells.length; r += 7)
+                  SizedBox(
+                    height: 30,
+                    child: Row(
+                      children: [
+                        for (final day in cells.sublist(r, r + 7))
+                          Expanded(
+                            child: day == null
+                                ? const SizedBox.shrink()
+                                : _DayCell(
+                                    day: day,
+                                    isToday: day == today,
+                                    isSelected: day == data.selectedDay,
+                                  ),
+                          ),
+                      ],
                     ),
-                  );
-                },
-                layoutBuilder: (current, previous) => Stack(
-                  alignment: Alignment.topCenter,
-                  children: [...previous, ?current],
-                ),
-                child: Column(
-                  key: ValueKey(_month),
-                  children: [
-                    // GridView는 IntrinsicHeight 안에서 깨져서 Row로 직접 그린다.
-                    for (var r = 0; r < cells.length; r += 7)
-                      SizedBox(
-                        height: 30,
-                        child: Row(
-                          children: [
-                            for (final day in cells.sublist(r, r + 7))
-                              Expanded(
-                                child: day == null
-                                    ? const SizedBox.shrink()
-                                    : _DayCell(
-                                        day: day,
-                                        isToday: day == today,
-                                        isSelected: day == data.selectedDay,
-                                      ),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+                  ),
+              ],
             ),
           ),
         ],
