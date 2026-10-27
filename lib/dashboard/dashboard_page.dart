@@ -711,7 +711,6 @@ class _NotesCardState extends State<_NotesCard> {
     note: n,
     rank: data.rankOf(n),
     expandable: true,
-    showTag: true,
     onToggle: () => data.toggle(n),
     onEdit: ({title, body}) => data.updateNote(n, title: title, body: body),
     onPin: () => data.togglePin(n),

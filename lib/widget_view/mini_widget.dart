@@ -299,7 +299,7 @@ class _MiniMonth extends StatelessWidget {
         ),
         for (var r = 0; r < cells.length; r += 7)
           SizedBox(
-            height: 24,
+            height: 32,
             child: Row(
               children: [
                 for (final day in cells.sublist(r, r + 7))

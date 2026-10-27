@@ -21,7 +21,6 @@ class NoteRow extends StatefulWidget {
     required this.onToggle,
     this.rank,
     this.expandable = false,
-    this.showTag = false,
     this.onEdit,
     this.onPin,
     this.onDelete,
@@ -31,7 +30,6 @@ class NoteRow extends StatefulWidget {
   final VoidCallback onToggle;
   final int? rank;
   final bool expandable;
-  final bool showTag;
   final NoteEdit? onEdit;
   final VoidCallback? onPin;
   final VoidCallback? onDelete;
@@ -167,13 +165,6 @@ class _NoteRowState extends State<NoteRow> {
                 Tooltip(
                   message: '내용 있음',
                   child: Icon(Icons.notes, size: 14, color: c.textMuted),
-                ),
-              ],
-              if (widget.showTag) ...[
-                const SizedBox(width: JbSpace.s),
-                Text(
-                  note.tag,
-                  style: JbText.caption.copyWith(color: c.textMuted),
                 ),
               ],
               if (widget.rank != null && !note.done) ...[
