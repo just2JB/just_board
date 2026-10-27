@@ -342,6 +342,7 @@ class _AnalysisFab extends StatefulWidget {
 
 class _AnalysisFabState extends State<_AnalysisFab> {
   bool _hover = false;
+  bool _buttonHover = false;
 
   @override
   Widget build(BuildContext context) => _live(_build);
@@ -349,6 +350,7 @@ class _AnalysisFabState extends State<_AnalysisFab> {
   Widget _build(BuildContext context) {
     final c = context.colors;
     final data = SampleData.instance;
+    final motion = JbMotion.of(context, JbMotion.memo);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
@@ -357,42 +359,85 @@ class _AnalysisFabState extends State<_AnalysisFab> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (_hover) ...[
-            const SizedBox(width: 360, child: _AnalysisCard()),
-            // 카드와 버튼 사이 틈에서도 마우스가 빠지지 않게 투명하게 채운다
-            Container(width: 360, height: JbSpace.s, color: Colors.transparent),
-          ],
+          // 버튼 쪽에서 커지며 나타난다
+          AnimatedSwitcher(
+            duration: motion,
+            switchInCurve: JbMotion.curve,
+            switchOutCurve: JbMotion.curve,
+            transitionBuilder: (child, anim) => FadeTransition(
+              opacity: anim,
+              child: ScaleTransition(
+                scale: Tween(begin: 0.92, end: 1.0).animate(anim),
+                alignment: Alignment.bottomRight,
+                child: child,
+              ),
+            ),
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.bottomRight,
+              children: [...previous, ?current],
+            ),
+            child: _hover
+                ? Column(
+                    key: const ValueKey('card'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(width: 360, child: _AnalysisCard()),
+                      // 카드와 버튼 사이 틈에서도 마우스가 빠지지 않게 투명하게 채운다
+                      Container(
+                        width: 360,
+                        height: JbSpace.s,
+                        color: Colors.transparent,
+                      ),
+                    ],
+                  )
+                : const SizedBox.shrink(),
+          ),
           MouseRegion(
             cursor: data.analyzing
                 ? SystemMouseCursors.basic
                 : SystemMouseCursors.click,
+            onEnter: (_) => setState(() => _buttonHover = true),
+            onExit: (_) => setState(() => _buttonHover = false),
             child: GestureDetector(
               onTap: data.analyzing ? null : data.analyze,
-              child: Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.accent,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
+              child: AnimatedScale(
+                scale: _buttonHover && !data.analyzing ? 1.08 : 1,
+                duration: motion,
+                curve: JbMotion.curve,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.accent,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.3),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: AnimatedSwitcher(
+                    duration: motion,
+                    child: data.analyzing
+                        ? SizedBox(
+                            key: const ValueKey('spin'),
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: c.background,
+                            ),
+                          )
+                        : Icon(
+                            Icons.auto_awesome,
+                            size: 22,
+                            color: c.background,
+                          ),
+                  ),
                 ),
-                child: data.analyzing
-                    ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: c.background,
-                        ),
-                      )
-                    : Icon(Icons.auto_awesome, size: 22, color: c.background),
               ),
             ),
           ),
@@ -733,6 +778,8 @@ class _MemoPane extends StatefulWidget {
 class _MemoPaneState extends State<_MemoPane> {
   final _controller = TextEditingController();
   String? _selectedId;
+  // 닫히는 동안에도 내용 칸을 그대로 보여 주려고 마지막에 고른 메모를 남겨 둔다
+  String? _shownId;
   bool _showDone = false;
 
   @override
@@ -741,7 +788,12 @@ class _MemoPaneState extends State<_MemoPane> {
     super.dispose();
   }
 
-  void _select(Note n) => setState(() => _selectedId = n.id);
+  void _select(Note n) => setState(() => _selectedId = _shownId = n.id);
+
+  void _close() {
+    FocusScope.of(context).unfocus();
+    setState(() => _selectedId = null);
+  }
 
   @override
   Widget build(BuildContext context) => _live(_build);
@@ -751,72 +803,134 @@ class _MemoPaneState extends State<_MemoPane> {
     final data = SampleData.instance;
     final id = _selectedId;
     final selected = id == null ? null : data.noteById(id);
+    final shownId = _shownId;
+    final shown = shownId == null ? null : data.noteById(shownId);
+    final motion = JbMotion.of(context, JbMotion.open);
     final open = data.openNotes;
     final done = data.doneNotes;
     final muted = JbText.body.copyWith(color: c.textMuted);
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          flex: 4,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text('메모', style: JbText.cardTitle),
-              const SizedBox(height: JbSpace.s),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final n in open) ..._line(data, n, selected),
-                    if (open.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(JbSpace.s),
-                        child: Text('남은 할 일 없음', style: muted),
+    return LayoutBuilder(
+      builder: (context, box) {
+        // 내용 칸은 전체의 5/9. 열고 닫을 때 폭이 미끄러지듯 바뀐다
+        const gap = JbSpace.l * 2 + 1;
+        final detailWidth = (box.maxWidth - gap) * 5 / 9;
+        final list = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('메모', style: JbText.cardTitle),
+            const SizedBox(height: JbSpace.s),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final n in open) ..._line(data, n, selected),
+                  if (open.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(JbSpace.s),
+                      child: Text('남은 할 일 없음', style: muted),
+                    ),
+                  if (done.isNotEmpty) ...[
+                    _DoneToggle(
+                      count: done.length,
+                      open: _showDone,
+                      onTap: () => setState(() => _showDone = !_showDone),
+                    ),
+                    AnimatedSize(
+                      duration: JbMotion.of(context, JbMotion.memo),
+                      curve: JbMotion.curve,
+                      alignment: Alignment.topLeft,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_showDone)
+                            for (final n in done) ..._line(data, n, selected),
+                        ],
                       ),
-                    if (done.isNotEmpty) ...[
-                      _DoneToggle(
-                        count: done.length,
-                        open: _showDone,
-                        onTap: () => setState(() => _showDone = !_showDone),
-                      ),
-                      if (_showDone)
-                        for (final n in done) ..._line(data, n, selected),
-                    ],
+                    ),
                   ],
-                ),
+                ],
               ),
-              if (data.lastDeleted case final gone?) _UndoBar(note: gone),
-              const SizedBox(height: JbSpace.s),
-              Padding(
-                // 안 골랐을 때는 오른쪽 아래 분석 버튼과 겹치지 않게 비운다
-                padding: EdgeInsets.only(right: selected == null ? 64 : 0),
-                child: _NewNoteField(
-                  controller: _controller,
-                  onSubmitted: (text) {
-                    final n = data.addNote(text);
-                    _controller.clear();
-                    if (n != null) _select(n);
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (selected != null) ...[
-          const SizedBox(width: JbSpace.l),
-          VerticalDivider(width: 1, color: c.divider),
-          const SizedBox(width: JbSpace.l),
-          Expanded(
-            flex: 5,
-            child: NoteDetail(
-              key: ValueKey(selected.id),
-              note: selected,
-              onClose: () => setState(() => _selectedId = null),
             ),
-          ),
-        ],
-      ],
+            if (data.lastDeleted case final gone?) _UndoBar(note: gone),
+            const SizedBox(height: JbSpace.s),
+            AnimatedPadding(
+              duration: motion,
+              curve: JbMotion.curve,
+              // 안 골랐을 때는 오른쪽 아래 분석 버튼과 겹치지 않게 비운다
+              padding: EdgeInsets.only(right: selected == null ? 64 : 0),
+              child: _NewNoteField(
+                controller: _controller,
+                onSubmitted: (text) {
+                  final n = data.addNote(text);
+                  _controller.clear();
+                  if (n != null) _select(n);
+                },
+              ),
+            ),
+          ],
+        );
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: list),
+            AnimatedContainer(
+              duration: motion,
+              curve: JbMotion.curve,
+              width: selected == null ? 0 : detailWidth + gap,
+              // 다 닫히고 나면 내용 칸을 빼서 입력칸이 남지 않게
+              onEnd: () {
+                if (_selectedId == null && _shownId != null) {
+                  setState(() => _shownId = null);
+                }
+              },
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.centerLeft,
+                  minWidth: detailWidth + gap,
+                  maxWidth: detailWidth + gap,
+                  child: shown == null
+                      ? const SizedBox.shrink()
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(width: JbSpace.l),
+                            VerticalDivider(width: 1, color: c.divider),
+                            const SizedBox(width: JbSpace.l),
+                            Expanded(
+                              child: AnimatedSwitcher(
+                                duration: JbMotion.of(context, JbMotion.memo),
+                                switchInCurve: JbMotion.curve,
+                                switchOutCurve: JbMotion.curve,
+                                transitionBuilder: (child, anim) =>
+                                    FadeTransition(
+                                      opacity: anim,
+                                      child: SlideTransition(
+                                        position: Tween(
+                                          begin: const Offset(0.03, 0),
+                                          end: Offset.zero,
+                                        ).animate(anim),
+                                        child: child,
+                                      ),
+                                    ),
+                                layoutBuilder: (current, previous) => Stack(
+                                  alignment: Alignment.topLeft,
+                                  children: [...previous, ?current],
+                                ),
+                                child: NoteDetail(
+                                  key: ValueKey(shown.id),
+                                  note: shown,
+                                  onClose: _close,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -860,10 +974,11 @@ class _DoneToggle extends StatelessWidget {
           onTap: onTap,
           child: Row(
             children: [
-              Icon(
-                open ? Icons.expand_more : Icons.chevron_right,
-                size: 16,
-                color: c.textMuted,
+              AnimatedRotation(
+                turns: open ? 0.25 : 0,
+                duration: JbMotion.of(context, JbMotion.memo),
+                curve: JbMotion.curve,
+                child: Icon(Icons.chevron_right, size: 16, color: c.textMuted),
               ),
               Text(
                 '완료 $count개',
@@ -921,18 +1036,18 @@ class _NewNoteField extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return SizedBox(
-      height: 32,
+      height: 48,
       child: TextField(
         controller: controller,
-        style: JbText.body,
+        style: JbText.body.copyWith(fontSize: 15),
         cursorColor: c.accent,
         decoration: InputDecoration(
           hintText: '+ 새 메모 (제목이 곧 할 일)',
-          hintStyle: JbText.caption.copyWith(color: c.textMuted),
+          hintStyle: JbText.body.copyWith(fontSize: 15, color: c.textMuted),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: JbSpace.s,
-            vertical: JbSpace.s,
+            horizontal: JbSpace.l,
+            vertical: JbSpace.m + 2,
           ),
           enabledBorder: _border(c.divider),
           focusedBorder: _border(c.accent),
@@ -943,7 +1058,7 @@ class _NewNoteField extends StatelessWidget {
   }
 
   OutlineInputBorder _border(Color color) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(6),
+    borderRadius: BorderRadius.circular(JbRadius.card),
     borderSide: BorderSide(color: color),
   );
 }

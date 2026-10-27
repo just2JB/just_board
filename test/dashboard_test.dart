@@ -194,7 +194,10 @@ void main() {
     expect(styleOf('끝난 일')!.decoration, TextDecoration.lineThrough);
     expect(styleOf('굵게')!.fontWeight, FontWeight.w700);
     expect(styleOf(' 보통')!.fontWeight, isNot(FontWeight.w700));
-    // 기호를 지우지 않아서 글자 수가 원문과 같다
-    expect(span.toPlainText(), '## 제목\n- [x] 끝난 일\n**굵게** 보통');
+    // 기호는 숨기고(노션처럼) 체크는 ☑로 바꾸되, 글자 수는 원문과 같다
+    expect(styleOf('##')!.fontSize, lessThan(1));
+    expect(styleOf('**')!.color!.a, 0);
+    expect(span.toPlainText(), contains('☑'));
+    expect(span.toPlainText().length, '## 제목\n- [x] 끝난 일\n**굵게** 보통'.length);
   });
 }

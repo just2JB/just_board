@@ -42,6 +42,8 @@ class _NoteDetailState extends State<NoteDetail> {
       accent: const Color(0xFFA78BFA),
       muted: const Color(0xFF8A8A90),
     );
+    // 커서가 빠지면 모든 줄의 기호를 숨긴다
+    _bodyFocus.addListener(() => _body.focused = _bodyFocus.hasFocus);
     // 새 메모처럼 내용이 비어 있으면 바로 쓸 수 있게
     if (!widget.note.hasBody) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

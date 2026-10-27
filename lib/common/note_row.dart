@@ -47,6 +47,16 @@ class _NoteRowState extends State<NoteRow> {
   bool _open = false;
   bool _editingTitle = false;
   bool _editingBody = false;
+  bool _hover = false;
+
+  /// 고르는 목록에서는 마우스를 올리면 살짝 밝힌다
+  Widget _hoverable(bool on, Widget child) => on
+      ? MouseRegion(
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: child,
+        )
+      : child;
 
   bool get _editable => widget.onEdit != null;
 
@@ -137,65 +147,74 @@ class _NoteRowState extends State<NoteRow> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: EdgeInsets.symmetric(
-            // 고르는 목록에서는 한 줄을 크게
-            vertical: selectable ? JbSpace.m + 2 : JbSpace.xs,
-            horizontal: selectable ? JbSpace.m : 0,
-          ),
-          decoration: BoxDecoration(
-            color: widget.selected ? c.accent.withValues(alpha: 0.12) : null,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Row(
-            children: [
-              _CheckBox(done: note.done, onTap: widget.onToggle),
-              const SizedBox(width: JbSpace.s),
-              Expanded(
-                child: _editingTitle
-                    ? InlineEditor(
-                        initial: note.title,
-                        style: JbText.body,
-                        onDone: (text) {
-                          setState(() => _editingTitle = false);
-                          if (text != null) widget.onEdit!(title: text);
-                        },
-                      )
-                    : MouseRegion(
-                        cursor: canOpen || selectable
-                            ? SystemMouseCursors.click
-                            : MouseCursor.defer,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: canOpen || _editable || selectable
-                              ? () => _onTitleTap(canOpen)
-                              : null,
-                          onSecondaryTapDown: _editable ? _showMenu : null,
-                          child: _StrikeText(
-                            note.title,
-                            done: note.done,
-                            bold: _open,
-                            size: selectable ? 15 : null,
+        _hoverable(
+          selectable,
+          AnimatedContainer(
+            duration: JbMotion.of(context, JbMotion.dot),
+            curve: JbMotion.curve,
+            padding: EdgeInsets.symmetric(
+              // 고르는 목록에서는 한 줄을 크게
+              vertical: selectable ? JbSpace.m + 2 : JbSpace.xs,
+              horizontal: selectable ? JbSpace.m : 0,
+            ),
+            decoration: BoxDecoration(
+              color: widget.selected
+                  ? c.accent.withValues(alpha: 0.12)
+                  : _hover
+                  ? c.text.withValues(alpha: 0.04)
+                  : c.text.withValues(alpha: 0),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              children: [
+                _CheckBox(done: note.done, onTap: widget.onToggle),
+                const SizedBox(width: JbSpace.s),
+                Expanded(
+                  child: _editingTitle
+                      ? InlineEditor(
+                          initial: note.title,
+                          style: JbText.body,
+                          onDone: (text) {
+                            setState(() => _editingTitle = false);
+                            if (text != null) widget.onEdit!(title: text);
+                          },
+                        )
+                      : MouseRegion(
+                          cursor: canOpen || selectable
+                              ? SystemMouseCursors.click
+                              : MouseCursor.defer,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: canOpen || _editable || selectable
+                                ? () => _onTitleTap(canOpen)
+                                : null,
+                            onSecondaryTapDown: _editable ? _showMenu : null,
+                            child: _StrikeText(
+                              note.title,
+                              done: note.done,
+                              bold: _open,
+                              size: selectable ? 15 : null,
+                            ),
                           ),
                         ),
-                      ),
-              ),
-              if (note.pinned) ...[
-                const SizedBox(width: JbSpace.s),
-                Icon(Icons.push_pin, size: 12, color: c.textMuted),
-              ],
-              if (note.hasBody) ...[
-                const SizedBox(width: JbSpace.s),
-                Tooltip(
-                  message: '내용 있음',
-                  child: Icon(Icons.notes, size: 14, color: c.textMuted),
                 ),
+                if (note.pinned) ...[
+                  const SizedBox(width: JbSpace.s),
+                  Icon(Icons.push_pin, size: 12, color: c.textMuted),
+                ],
+                if (note.hasBody) ...[
+                  const SizedBox(width: JbSpace.s),
+                  Tooltip(
+                    message: '내용 있음',
+                    child: Icon(Icons.notes, size: 14, color: c.textMuted),
+                  ),
+                ],
+                if (widget.rank != null && !note.done) ...[
+                  const SizedBox(width: JbSpace.s),
+                  RankBadge(rank: widget.rank!),
+                ],
               ],
-              if (widget.rank != null && !note.done) ...[
-                const SizedBox(width: JbSpace.s),
-                RankBadge(rank: widget.rank!),
-              ],
-            ],
+            ),
           ),
         ),
         AnimatedSize(
