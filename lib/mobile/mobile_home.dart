@@ -269,6 +269,22 @@ class _TodayTab extends StatelessWidget {
       // 추가 버튼에 마지막 줄이 가리지 않게 아래를 비운다
       padding: const EdgeInsets.fromLTRB(JbSpace.l, 0, JbSpace.l, 88),
       children: [
+        // 폰에서 아직 캘린더를 안 이었으면 맨 위에서 바로 잇는다
+        if (data.calendarConfigured && !data.calendarConnected) ...[
+          OutlinedButton.icon(
+            onPressed: data.connectCalendar,
+            icon: Icon(Icons.event, size: 18, color: c.accent),
+            label: Text(
+              '구글 캘린더 연결',
+              style: JbText.body.copyWith(color: c.text),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: c.divider),
+              minimumSize: const Size.fromHeight(44),
+            ),
+          ),
+          const SizedBox(height: JbSpace.m),
+        ],
         DashCard(
           title: '다음 일정',
           child: next == null
