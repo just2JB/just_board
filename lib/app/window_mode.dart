@@ -6,21 +6,45 @@ import 'package:window_manager/window_manager.dart';
 enum ViewMode {
   widgetS(Size(220, 76)),
   widgetM(Size(260, 276)),
-  widgetL(Size(320, 540)),
+  widgetL(Size(320, 600)),
   dashboard(Size(1100, 720));
 
   const ViewMode(this.size);
   final Size size;
 
   bool get isWidget => this != ViewMode.dashboard;
+
+  /// 끌어서 바꾼 위젯 크기에 맞는 내용 단계. 높이로 정한다
+  static ViewMode tierFor(Size size) => size.height < 140
+      ? ViewMode.widgetS
+      : size.height < 420
+      ? ViewMode.widgetM
+      : ViewMode.widgetL;
 }
 
-class WindowModeController extends ValueNotifier<ViewMode> {
+/// 위젯 창을 끌어서 바꿀 수 있는 범위
+const widgetMinSize = Size(200, 76);
+const widgetMaxSize = Size(640, 1000);
+
+class WindowModeController extends ValueNotifier<ViewMode> with WindowListener {
   WindowModeController._() : super(ViewMode.widgetM);
   static final instance = WindowModeController._();
 
   ViewMode _lastWidget = ViewMode.widgetM;
   Rect? _lastWidgetBounds;
+
+  /// 지금 위젯 창 크기. 가장자리를 끌면 따라 바뀐다
+  final widgetSize = ValueNotifier<Size>(ViewMode.widgetM.size);
+  bool _switching = false;
+
+  @override
+  void onWindowResize() async {
+    if (_switching || !value.isWidget) return;
+    final size = await windowManager.getSize();
+    // 기다리는 사이 대시보드로 넘어갔으면 버린다
+    if (_switching || !value.isWidget) return;
+    widgetSize.value = size;
+  }
 
   Future<void> applyInitial() async {
     final options = WindowOptions(
@@ -32,7 +56,10 @@ class WindowModeController extends ValueNotifier<ViewMode> {
     );
     await windowManager.waitUntilReadyToShow(options, () async {
       await windowManager.setAsFrameless();
-      await windowManager.setResizable(false);
+      await _widgetFrame();
+      await windowManager.setMinimumSize(widgetMinSize);
+      await windowManager.setMaximumSize(widgetMaxSize);
+      windowManager.addListener(this);
       // 대시보드에서 X를 누르면 꺼지지 않고 위젯으로 돌아간다
       await windowManager.setPreventClose(true);
       await windowManager.setAlignment(Alignment.topRight);
@@ -51,39 +78,61 @@ class WindowModeController extends ValueNotifier<ViewMode> {
   Future<void> setMode(ViewMode mode) => _enqueue(() => _setMode(mode));
 
   Future<void> _setMode(ViewMode mode) async {
-    if (mode == value) return;
+    // 끌어서 크기를 바꾼 뒤 같은 단축키를 누르면 기본 크기로 돌아간다
+    if (mode == value && (!mode.isWidget || widgetSize.value == mode.size)) {
+      return;
+    }
     final from = value;
 
-    if (mode.isWidget) {
-      await _toWidget(from, mode);
-    } else {
-      _lastWidgetBounds = await windowManager.getBounds();
-      await _toDashboard();
+    _switching = true;
+    try {
+      if (mode.isWidget) {
+        await _toWidget(from, mode);
+      } else {
+        _lastWidgetBounds = await windowManager.getBounds();
+        await _toDashboard();
+      }
+    } finally {
+      _switching = false;
     }
     value = mode;
   }
 
   Future<void> _toWidget(ViewMode from, ViewMode to) async {
+    // 대시보드에서 같은 위젯으로 돌아오면 끌어서 맞춰 둔 크기를 그대로 쓴다
+    final saved = _lastWidgetBounds;
+    final size = !from.isWidget && to == _lastWidget && saved != null
+        ? saved.size
+        : to.size;
     _lastWidget = to;
     // 최대화된 대시보드에서 바로 크기를 바꾸면 윈도우가 크기를 무시한다
     if (await windowManager.isMaximized()) await windowManager.unmaximize();
-    await windowManager.setMinimumSize(const Size(100, 50));
-    await windowManager.setResizable(false);
+    await windowManager.setMinimumSize(widgetMinSize);
+    await windowManager.setMaximumSize(widgetMaxSize);
+    await _widgetFrame();
     await windowManager.setAlwaysOnBottom(true);
     await windowManager.setSkipTaskbar(true);
 
+    widgetSize.value = size;
     // 오른쪽 위 모서리를 기준으로 크기를 바꿔서 위젯이 제자리에 있는 느낌을 준다
     final anchor = from.isWidget
         ? await windowManager.getBounds()
-        : (_lastWidgetBounds ?? await windowManager.getBounds());
+        : (saved ?? await windowManager.getBounds());
     await windowManager.setBounds(
       Rect.fromLTWH(
-        anchor.right - to.size.width,
+        anchor.right - size.width,
         anchor.top,
-        to.size.width,
-        to.size.height,
+        size.width,
+        size.height,
       ),
     );
+  }
+
+  /// 가장자리 끌기는 윈도우의 크기 조절 테두리가 있어야 먹는다.
+  /// 대신 최대화는 막아서 위젯을 화면 위로 끌어도 꽉 차지 않게 한다
+  Future<void> _widgetFrame() async {
+    await windowManager.setResizable(true);
+    await windowManager.setMaximizable(false);
   }
 
   Future<void> _toDashboard() async {
@@ -91,6 +140,9 @@ class WindowModeController extends ValueNotifier<ViewMode> {
     await windowManager.setAlwaysOnBottom(false);
     await windowManager.setSkipTaskbar(false);
     await windowManager.setResizable(true);
+    await windowManager.setMaximizable(true);
+    // -1은 최대 크기 제한 없음
+    await windowManager.setMaximumSize(const Size(-1, -1));
     await windowManager.setSize(ViewMode.dashboard.size);
     await windowManager.setMinimumSize(const Size(480, 420));
     await windowManager.center();

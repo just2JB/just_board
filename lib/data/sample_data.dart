@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'ai_analysis.dart';
 import 'google_calendar.dart';
 import 'models.dart';
 import 'remote.dart';
 import 'timetable.dart';
 
-/// 앱 데이터 한 곳. 로그인하면 메모, 브리핑, 다가오는 것은 Supabase에서 오고,
+/// 앱 데이터 한 곳. 로그인하면 메모와 다가오는 것은 Supabase에서 오고,
 /// 키가 없으면(테스트) 아래 예시 데이터로 돈다. 일정은 구글 캘린더 연결 전까지 시간표만.
 class SampleData extends ChangeNotifier {
   SampleData._();
@@ -123,7 +124,7 @@ class SampleData extends ChangeNotifier {
       if (selectedDay == _clockDay) selectedDay = now;
       _clockDay = now;
     }
-    // 15분마다, 그리고 날짜가 바뀌면 서버에서 다시 받는다 (아침 브리핑 포함)
+    // 15분마다, 그리고 날짜가 바뀌면 서버에서 다시 받는다
     if (++_ticks % 15 == 0 || newDay) {
       loadRemote();
       loadCalendar();
@@ -187,6 +188,7 @@ class SampleData extends ChangeNotifier {
   Future<void> start() async {
     await Remote.init();
     await GoogleCalendar.init();
+    if (Remote.configured) analysis = await AiAnalyzer.load() ?? Analysis.empty;
     if (needsLogin) {
       _clearPersonal();
     } else if (usingRemote) {
@@ -210,7 +212,7 @@ class SampleData extends ChangeNotifier {
   void _clearPersonal() {
     notes.clear();
     ddays.clear();
-    briefing = Briefing.empty;
+    analysis = Analysis.empty;
   }
 
   Future<void> loadRemote() async {
@@ -219,7 +221,6 @@ class SampleData extends ChangeNotifier {
       final results = await Future.wait([
         Remote.fetchNotes(),
         Remote.fetchReminders(),
-        Remote.fetchBriefing(today),
       ]);
       notes
         ..clear()
@@ -227,7 +228,6 @@ class SampleData extends ChangeNotifier {
       ddays
         ..clear()
         ..addAll(results[1] as List<DDay>);
-      briefing = (results[2] as Briefing?) ?? Briefing.empty;
       syncError = null;
     } catch (e) {
       syncError = '불러오기 실패: $e';
@@ -310,9 +310,9 @@ class SampleData extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 에이전트 추천 순위 (1부터). 순위가 없으면 null.
+  /// AI 분석 추천 순위 (1부터). 순위가 없으면 null.
   int? rankOf(Note note) {
-    final i = briefing.priorities.indexWhere((p) => p.noteId == note.id);
+    final i = analysis.priorities.indexWhere((p) => p.noteId == note.id);
     return i < 0 ? null : i + 1;
   }
 
@@ -331,7 +331,7 @@ class SampleData extends ChangeNotifier {
   List<Note> get openNotes => sortedNotes.where((n) => !n.done).toList();
   List<Note> get doneNotes => sortedNotes.where((n) => n.done).toList();
 
-  // ── 다가오는 것, 브리핑 ───────────────────────────
+  // ── 다가오는 것, AI 분석 ──────────────────────────
 
   final List<DDay> ddays = [
     DDay(name: '3주년', date: DateTime(2026, 10, 30)),
@@ -341,8 +341,11 @@ class SampleData extends ChangeNotifier {
 
   bool isDDay(DateTime day) => ddays.any((d) => dateOnly(d.date) == day);
 
-  Briefing briefing = const Briefing(
-    summary: '오후가 비어 있어. 21시 회의 전에 공지부터 끝내자 · 1100일 D-7',
+  /// 마지막 AI 분석. 키 없는 예시 모드에서는 아래 예시로 시작한다.
+  Analysis analysis = const Analysis(
+    summary: '화요일 오후가 비어 있어. 21시 회의 전에 공지부터 끝내자.',
+    busy: ['10/28(수) 수업 2개 + 저녁 회의'],
+    free: ['10/27(화) 15:00-18:00'],
     priorities: [
       Priority(noteId: 'n1', reason: '21시 회의 전'),
       Priority(noteId: 'n2', reason: '11/17 회의'),
@@ -350,6 +353,34 @@ class SampleData extends ChangeNotifier {
     ],
   );
 
+  bool analyzing = false;
+  String? analysisError;
+
+  /// 버튼을 눌렀을 때만: 앞으로 7일 일정 + 남은 메모를 Codex CLI로 분석
+  Future<void> analyze() async {
+    if (analyzing) return;
+    analyzing = true;
+    analysisError = null;
+    notifyListeners();
+    try {
+      final now = DateTime.now();
+      final events = [
+        for (var i = 0; i < 7; i++)
+          ...eventsOn(DateTime(today.year, today.month, today.day + i)),
+      ].where((e) => e.allDay || e.end.isAfter(now)).toList();
+      analysis = await AiAnalyzer.run(
+        events: events,
+        notes: openNotes,
+        ddays: ddays,
+        now: now,
+      );
+      await AiAnalyzer.save(analysis);
+    } catch (e) {
+      analysisError = '$e';
+    }
+    analyzing = false;
+    notifyListeners();
+  }
   // ── 검색 ─────────────────────────────────────────
 
   /// 제목이나 내용에 검색어가 들어간 메모 (끝난 메모 포함)

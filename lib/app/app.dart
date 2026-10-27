@@ -75,23 +75,27 @@ class _ShellState extends State<_Shell> with WindowListener {
           type: MaterialType.transparency,
           child: ValueListenableBuilder<ViewMode>(
             valueListenable: _window,
-            builder: (context, mode, _) => AnimatedSwitcher(
-              duration: JbMotion.of(context, JbMotion.open),
-              switchInCurve: JbMotion.curve,
-              transitionBuilder: (child, anim) => FadeTransition(
-                opacity: anim,
-                child: ScaleTransition(
-                  scale: Tween(begin: 0.97, end: 1.0).animate(anim),
-                  alignment: Alignment.topRight,
-                  child: child,
+            builder: (context, mode, _) => ValueListenableBuilder<Size>(
+              valueListenable: _window.widgetSize,
+              builder: (context, size, _) => AnimatedSwitcher(
+                duration: JbMotion.of(context, JbMotion.open),
+                switchInCurve: JbMotion.curve,
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: ScaleTransition(
+                    scale: Tween(begin: 0.97, end: 1.0).animate(anim),
+                    alignment: Alignment.topRight,
+                    child: child,
+                  ),
                 ),
-              ),
-              child: _Frame(
-                key: ValueKey(mode),
-                mode: mode,
-                child: mode.isWidget
-                    ? MiniWidget(mode: mode)
-                    : const DashboardPage(),
+                child: _Frame(
+                  key: ValueKey(mode),
+                  mode: mode,
+                  size: size,
+                  child: mode.isWidget
+                      ? MiniWidget(mode: ViewMode.tierFor(size))
+                      : const DashboardPage(),
+                ),
               ),
             ),
           ),
@@ -104,9 +108,17 @@ class _ShellState extends State<_Shell> with WindowListener {
 /// 전환 중에는 창 크기가 먼저 바뀌어서, 사라지는 화면이 남은 250ms 동안
 /// 맞지 않는 크기에 놓인다. 각 화면을 원래 크기로 그리고 창 밖은 잘라 낸다.
 class _Frame extends StatelessWidget {
-  const _Frame({super.key, required this.mode, required this.child});
+  const _Frame({
+    super.key,
+    required this.mode,
+    required this.size,
+    required this.child,
+  });
 
   final ViewMode mode;
+
+  /// 위젯 창 크기. 사라지는 위젯은 마지막 크기를 그대로 들고 있다
+  final Size size;
   final Widget child;
 
   @override
@@ -115,12 +127,14 @@ class _Frame extends StatelessWidget {
       return ClipRect(
         child: OverflowBox(
           alignment: Alignment.topRight,
-          minWidth: mode.size.width,
-          maxWidth: mode.size.width,
-          minHeight: mode.size.height,
-          maxHeight: mode.size.height,
-          // 위젯은 높이가 고정이라 윈도우 글자 크기 확대는 적용하지 않는다
-          child: MediaQuery.withNoTextScaling(child: child),
+          minWidth: size.width,
+          maxWidth: size.width,
+          minHeight: size.height,
+          maxHeight: size.height,
+          child: _ResizeEdges(
+            // 위젯은 높이가 고정이라 윈도우 글자 크기 확대는 적용하지 않는다
+            child: MediaQuery.withNoTextScaling(child: child),
+          ),
         ),
       );
     }
@@ -137,4 +151,113 @@ class _Frame extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 위젯 가장자리를 끌어서 창 크기를 바꾼다.
+/// 테두리 없는 창이라 윈도우가 잡을 가장자리가 없어서 직접 깐다.
+class _ResizeEdges extends StatelessWidget {
+  const _ResizeEdges({required this.child});
+
+  final Widget child;
+
+  static const _edge = 6.0;
+  static const _corner = 12.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(child: child),
+        _grip(
+          ResizeEdge.top,
+          SystemMouseCursors.resizeUpDown,
+          top: 0,
+          left: _corner,
+          right: _corner,
+          height: _edge,
+        ),
+        _grip(
+          ResizeEdge.bottom,
+          SystemMouseCursors.resizeUpDown,
+          bottom: 0,
+          left: _corner,
+          right: _corner,
+          height: _edge,
+        ),
+        _grip(
+          ResizeEdge.left,
+          SystemMouseCursors.resizeLeftRight,
+          left: 0,
+          top: _corner,
+          bottom: _corner,
+          width: _edge,
+        ),
+        _grip(
+          ResizeEdge.right,
+          SystemMouseCursors.resizeLeftRight,
+          right: 0,
+          top: _corner,
+          bottom: _corner,
+          width: _edge,
+        ),
+        _grip(
+          ResizeEdge.topLeft,
+          SystemMouseCursors.resizeUpLeftDownRight,
+          top: 0,
+          left: 0,
+          width: _corner,
+          height: _corner,
+        ),
+        _grip(
+          ResizeEdge.topRight,
+          SystemMouseCursors.resizeUpRightDownLeft,
+          top: 0,
+          right: 0,
+          width: _corner,
+          height: _corner,
+        ),
+        _grip(
+          ResizeEdge.bottomLeft,
+          SystemMouseCursors.resizeUpRightDownLeft,
+          bottom: 0,
+          left: 0,
+          width: _corner,
+          height: _corner,
+        ),
+        _grip(
+          ResizeEdge.bottomRight,
+          SystemMouseCursors.resizeUpLeftDownRight,
+          bottom: 0,
+          right: 0,
+          width: _corner,
+          height: _corner,
+        ),
+      ],
+    );
+  }
+
+  Widget _grip(
+    ResizeEdge edge,
+    MouseCursor cursor, {
+    double? top,
+    double? bottom,
+    double? left,
+    double? right,
+    double? width,
+    double? height,
+  }) => Positioned(
+    top: top,
+    bottom: bottom,
+    left: left,
+    right: right,
+    width: width,
+    height: height,
+    child: MouseRegion(
+      cursor: cursor,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanStart: (_) => windowManager.startResizing(edge),
+      ),
+    ),
+  );
 }

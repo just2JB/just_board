@@ -23,19 +23,6 @@ void main() {
     expect(noteToRow(n).containsKey('user_id'), isFalse, reason: '서버가 채움');
   });
 
-  test('브리핑 행: 이상한 항목은 건너뛴다', () {
-    final b = briefingFromRow({
-      'summary': '오후가 비어 있어',
-      'priorities': [
-        {'note_id': 'a', 'reason': '21시 전'},
-        {'reason': 'id 없음'},
-        'oops',
-      ],
-    });
-    expect(b.priorities.map((p) => p.noteId), ['a']);
-    expect(Briefing.empty.isEmpty, isTrue);
-  });
-
   test('말로 추가한 일정 읽기 + 확인 줄', () {
     final e = eventFromParsed({
       'title': '동아리 회의',
