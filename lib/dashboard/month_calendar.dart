@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../common/dash_card.dart';
+import '../common/fade_in.dart';
 import '../common/live.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
@@ -52,9 +53,12 @@ class _MonthCalendarState extends State<MonthCalendar> {
       header: Row(
         children: [
           Expanded(
-            child: Text(
-              '${_month.year}년 ${_month.month}월',
-              style: JbText.cardTitle,
+            child: FadeIn(
+              key: ValueKey(_month),
+              child: Text(
+                '${_month.year}년 ${_month.month}월',
+                style: JbText.cardTitle,
+              ),
             ),
           ),
           _arrow(Icons.chevron_left, () => _shift(-1)),
@@ -79,25 +83,33 @@ class _MonthCalendarState extends State<MonthCalendar> {
             ],
           ),
           const SizedBox(height: JbSpace.xs),
-          // GridView는 IntrinsicHeight 안에서 깨져서 Row로 직접 그린다.
-          for (var r = 0; r < cells.length; r += 7)
-            SizedBox(
-              height: 30,
-              child: Row(
-                children: [
-                  for (final day in cells.sublist(r, r + 7))
-                    Expanded(
-                      child: day == null
-                          ? const SizedBox.shrink()
-                          : _DayCell(
-                              day: day,
-                              isToday: day == today,
-                              isSelected: day == data.selectedDay,
-                            ),
+          // 달을 넘기면 옆으로 밀려나고, 5주↔6주 높이도 부드럽게 바뀐다
+          FadeIn(
+            key: ValueKey(_month),
+            child: Column(
+              children: [
+                // GridView는 IntrinsicHeight 안에서 깨져서 Row로 직접 그린다.
+                for (var r = 0; r < cells.length; r += 7)
+                  SizedBox(
+                    height: 30,
+                    child: Row(
+                      children: [
+                        for (final day in cells.sublist(r, r + 7))
+                          Expanded(
+                            child: day == null
+                                ? const SizedBox.shrink()
+                                : _DayCell(
+                                    day: day,
+                                    isToday: day == today,
+                                    isSelected: day == data.selectedDay,
+                                  ),
+                          ),
+                      ],
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -112,7 +124,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
   );
 }
 
-class _DayCell extends StatelessWidget {
+class _DayCell extends StatefulWidget {
   const _DayCell({
     required this.day,
     required this.isToday,
@@ -124,22 +136,45 @@ class _DayCell extends StatelessWidget {
   final bool isSelected;
 
   @override
+  State<_DayCell> createState() => _DayCellState();
+}
+
+class _DayCellState extends State<_DayCell> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final data = SampleData.instance;
+    final day = widget.day;
+    final isToday = widget.isToday;
     final hasEvents = data.eventsOn(day).isNotEmpty;
     final isDDay = data.isDDay(day);
+    final motion = JbMotion.of(context, JbMotion.dot);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         onTap: () => data.selectDay(day),
-        child: Container(
+        child: AnimatedContainer(
+          duration: motion,
+          curve: JbMotion.curve,
           margin: const EdgeInsets.all(1.5),
           decoration: BoxDecoration(
-            color: isToday ? c.accent.withValues(alpha: 0.3) : null,
+            color: isToday
+                ? c.accent.withValues(alpha: 0.3)
+                : _hover
+                ? c.text.withValues(alpha: 0.06)
+                : c.text.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(6),
-            border: isSelected ? Border.all(color: c.accent) : null,
+            // 선택 테두리는 색만 바꿔서 자리가 흔들리지 않게
+            border: Border.all(
+              color: widget.isSelected
+                  ? c.accent
+                  : c.accent.withValues(alpha: 0),
+            ),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -153,7 +188,8 @@ class _DayCell extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 2),
-              Container(
+              AnimatedContainer(
+                duration: motion,
                 width: isDDay ? 5 : 3,
                 height: isDDay ? 5 : 3,
                 decoration: BoxDecoration(

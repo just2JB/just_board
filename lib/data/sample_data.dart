@@ -257,13 +257,15 @@ class SampleData extends ChangeNotifier {
     _push(() => Remote.updateNote(note));
   }
 
-  void addNote(String title) {
+  /// 새 메모를 맨 위에 넣고 돌려준다. 빈 제목이면 null.
+  Note? addNote(String title) {
     final t = title.trim();
-    if (t.isEmpty) return;
+    if (t.isEmpty) return null;
     final n = Note(id: usingRemote ? newId() : 'n${_nextId++}', title: t);
     notes.insert(0, n);
     notifyListeners();
     _push(() => Remote.insertNote(n));
+    return n;
   }
 
   /// 제목이나 내용을 고친다. 빈 제목은 받지 않는다.
