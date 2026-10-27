@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
 /// 쓰는 그대로 마크다운 모양이 입혀지는 입력칸용 컨트롤러 (노션처럼).
-/// 커서가 없는 줄은 기호(#, **, - [ ])를 숨기고 모양만 보인다.
-/// 커서가 있는 줄만 기호를 흐리게 보여 줘서 고칠 수 있다.
+/// 기호(#, -, - [ ], >, **, ~~)는 쓰는 순간 숨기고 모양만 보인다.
 /// 글자 수는 원문과 똑같이 둔다: 숨긴 기호는 아주 작게, 바꾼 기호(•, ☐)는 같은 길이로.
-/// 줄 단위: # 제목, - 목록, - [ ] 체크(끝나면 취소선), > 인용
+/// 줄 단위: # 제목, - 목록, 1. 숫자 목록, - [ ] 체크(끝나면 취소선), > 인용
 /// 글자 단위: **굵게**, *기울임*, ~~취소선~~, `코드`, 주소
 class MarkdownEditingController extends TextEditingController {
   MarkdownEditingController({
@@ -16,18 +15,10 @@ class MarkdownEditingController extends TextEditingController {
   Color accent;
   Color muted;
 
-  /// 입력칸에 커서가 있을 때만 커서 줄의 기호를 보여 준다
-  bool get focused => _focused;
-  bool _focused = true;
-  set focused(bool v) {
-    if (v == _focused) return;
-    _focused = v;
-    notifyListeners();
-  }
-
   static final _heading = RegExp(r'^(#{1,3})(\s+)');
   static final _task = RegExp(r'^(\s*)([-*])(\s+)\[( |x|X)\](\s+)');
   static final _bullet = RegExp(r'^(\s*)([-*])(\s+)');
+  static final _ordered = RegExp(r'^(\s*)(\d+[.)])(\s+)');
   static final _quote = RegExp(r'^(>\s?)');
   static final _inline = <(RegExp, TextStyle Function(TextStyle))>[
     (RegExp(r'\*\*(.+?)\*\*'), (s) => s.copyWith(fontWeight: FontWeight.w700)),
@@ -48,6 +39,78 @@ class MarkdownEditingController extends TextEditingController {
     ),
   ];
   static final _url = RegExp(r'https?://[^\s)]+');
+
+  /// 목록 줄 앞 기호: 엔터로 다음 줄에 잇는다
+  static final _listPrefix = RegExp(
+    r'^(\s*)(?:([-*])\s+\[[ xX]\]\s+|([-*])\s+|(\d+)([.)])\s+)',
+  );
+
+  /// 백스페이스 한 번으로 통째로 지우는 줄 앞 기호 (숨겨져 있어서)
+  static final _blockPrefix = RegExp(
+    r'^(\s*)(?:[-*]\s+\[[ xX]\]\s+|[-*]\s+|\d+[.)]\s+|#{1,3}\s+|>\s?)',
+  );
+
+  // 클로드 입력창처럼: 목록에서 엔터 → 다음 줄에 기호를 잇고,
+  // 빈 항목에서 엔터 → 목록 끝. 기호 바로 뒤에서 백스페이스 → 기호만 지운다.
+  @override
+  set value(TextEditingValue next) => super.value = _listEdit(value, next);
+
+  static TextEditingValue _listEdit(TextEditingValue old, TextEditingValue v) {
+    final composing = v.composing;
+    if (!v.selection.isCollapsed ||
+        !old.selection.isCollapsed ||
+        (composing.isValid && !composing.isCollapsed)) {
+      return v;
+    }
+    final c = v.selection.baseOffset;
+    final t = v.text;
+
+    // 엔터 한 번
+    if (t.length == old.text.length + 1 &&
+        c > 0 &&
+        t[c - 1] == '\n' &&
+        t.substring(0, c - 1) + t.substring(c) == old.text) {
+      final lineStart = c - 2 < 0 ? 0 : t.lastIndexOf('\n', c - 2) + 1;
+      final line = t.substring(lineStart, c - 1);
+      final m = _listPrefix.firstMatch(line);
+      if (m == null) return v;
+      if (m.end == line.length) {
+        // 빈 항목이면 기호를 지우고 목록을 끝낸다
+        return TextEditingValue(
+          text: t.substring(0, lineStart) + t.substring(c),
+          selection: TextSelection.collapsed(offset: lineStart),
+        );
+      }
+      final indent = m.group(1)!;
+      final prefix = m.group(2) != null
+          ? '$indent${m.group(2)} [ ] '
+          : m.group(3) != null
+          ? '$indent${m.group(3)} '
+          : '$indent${int.parse(m.group(4)!) + 1}${m.group(5)} ';
+      return TextEditingValue(
+        text: t.substring(0, c) + prefix + t.substring(c),
+        selection: TextSelection.collapsed(offset: c + prefix.length),
+      );
+    }
+
+    // 백스페이스 한 번
+    final p = old.selection.baseOffset;
+    if (t.length == old.text.length - 1 &&
+        p > 0 &&
+        c == p - 1 &&
+        old.text[p - 1] != '\n' &&
+        old.text.substring(0, p - 1) + old.text.substring(p) == t) {
+      final lineStart = p - 2 < 0 ? 0 : old.text.lastIndexOf('\n', p - 2) + 1;
+      final m = _blockPrefix.firstMatch(old.text.substring(lineStart));
+      if (m != null && lineStart + m.end == p) {
+        return TextEditingValue(
+          text: old.text.substring(0, lineStart) + old.text.substring(p),
+          selection: TextSelection.collapsed(offset: lineStart),
+        );
+      }
+    }
+    return v;
+  }
 
   /// 숨긴 기호: 자리는 남기되 안 보이게
   static const _hidden = TextStyle(
@@ -73,18 +136,9 @@ class MarkdownEditingController extends TextEditingController {
       }
     }
 
-    // 커서(또는 고른 범위)가 걸친 줄은 기호를 보여 준다
-    final sel = selection;
-    final selFrom = focused && sel.isValid ? sel.start : -1;
-    final selTo = focused && sel.isValid ? sel.end : -1;
-
     var start = 0;
     for (final line in text.split('\n')) {
       final end = start + line.length;
-      final active = selFrom >= 0 && selFrom <= end && selTo >= start;
-      TextStyle mark(TextStyle s) =>
-          active ? s.copyWith(color: muted) : _hidden;
-
       if (_heading.firstMatch(line) case final m?) {
         final level = m.group(1)!.length;
         final size = (base.fontSize ?? 13) + (4 - level) * 3;
@@ -93,21 +147,17 @@ class MarkdownEditingController extends TextEditingController {
           end,
           (s) => s.copyWith(fontSize: size, fontWeight: FontWeight.w700),
         );
-        paint(start, start + m.end, mark);
+        paint(start, start + m.end, (_) => _hidden);
       } else if (_task.firstMatch(line) case final m?) {
         final indent = m.group(1)!.length;
         final dash = start + indent;
         final box = dash + m.group(2)!.length + m.group(3)!.length;
         final done = m.group(4)!.toLowerCase() == 'x';
-        if (active) {
-          paint(dash, box + 3, (s) => s.copyWith(color: accent));
-        } else {
-          // "- [ ]" → "☐" 하나만 보이게
-          paint(dash, box, (_) => _hidden);
-          chars[box] = done ? '☑' : '☐';
-          paint(box, box + 1, (s) => s.copyWith(color: accent));
-          paint(box + 1, box + 3, (_) => _hidden);
-        }
+        // "- [ ]" → "☐" 하나만 보이게
+        paint(dash, box, (_) => _hidden);
+        chars[box] = done ? '☑' : '☐';
+        paint(box, box + 1, (s) => s.copyWith(color: accent));
+        paint(box + 1, box + 3, (_) => _hidden);
         if (done) {
           paint(
             start + m.end,
@@ -120,30 +170,34 @@ class MarkdownEditingController extends TextEditingController {
         }
       } else if (_bullet.firstMatch(line) case final m?) {
         final dash = start + m.group(1)!.length;
-        if (!active) chars[dash] = '•';
+        chars[dash] = '•';
         paint(dash, dash + 1, (s) => s.copyWith(color: accent));
+      } else if (_ordered.firstMatch(line) case final m?) {
+        // 숫자는 내용이라 남기고 색만 입힌다
+        final from = start + m.group(1)!.length;
+        paint(
+          from,
+          from + m.group(2)!.length,
+          (s) => s.copyWith(color: accent),
+        );
       } else if (_quote.firstMatch(line) case final m?) {
         paint(
           start,
           end,
           (s) => s.copyWith(color: muted, fontStyle: FontStyle.italic),
         );
-        paint(
-          start,
-          start + m.end,
-          (s) => active ? s.copyWith(color: accent) : _hidden,
-        );
+        paint(start, start + m.end, (_) => _hidden);
       }
       for (final (re, f) in _inline) {
         for (final m in re.allMatches(line)) {
           final inner = m.group(0)!.indexOf(m.group(1)!);
           paint(start + m.start, start + m.end, f);
           // 앞뒤 기호
-          paint(start + m.start, start + m.start + inner, mark);
+          paint(start + m.start, start + m.start + inner, (_) => _hidden);
           paint(
             start + m.start + inner + m.group(1)!.length,
             start + m.end,
-            mark,
+            (_) => _hidden,
           );
         }
       }

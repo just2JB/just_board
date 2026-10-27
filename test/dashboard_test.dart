@@ -200,4 +200,55 @@ void main() {
     expect(span.toPlainText(), contains('☑'));
     expect(span.toPlainText().length, '## 제목\n- [x] 끝난 일\n**굵게** 보통'.length);
   });
+
+  test('목록에서 엔터 치면 기호가 이어지고, 빈 항목에서 엔터면 끝난다', () {
+    final c = MarkdownEditingController(
+      accent: Colors.purple,
+      muted: Colors.grey,
+    );
+    void type(String text) {
+      final v = c.value;
+      final at = v.selection.baseOffset < 0
+          ? v.text.length
+          : v.selection.baseOffset;
+      c.value = TextEditingValue(
+        text: v.text.substring(0, at) + text + v.text.substring(at),
+        selection: TextSelection.collapsed(offset: at + text.length),
+      );
+    }
+
+    void backspace() {
+      final v = c.value;
+      final at = v.selection.baseOffset;
+      c.value = TextEditingValue(
+        text: v.text.substring(0, at - 1) + v.text.substring(at),
+        selection: TextSelection.collapsed(offset: at - 1),
+      );
+    }
+
+    c.value = const TextEditingValue(
+      text: '- 우유',
+      selection: TextSelection.collapsed(offset: 4),
+    );
+    type('\n');
+    expect(c.text, '- 우유\n- ');
+    type('\n');
+    expect(c.text, '- 우유\n', reason: '빈 항목이면 목록 끝');
+
+    c.value = const TextEditingValue(
+      text: '1. 첫째',
+      selection: TextSelection.collapsed(offset: 5),
+    );
+    type('\n');
+    expect(c.text, '1. 첫째\n2. ');
+
+    c.value = const TextEditingValue(
+      text: '- [x] 끝남',
+      selection: TextSelection.collapsed(offset: 8),
+    );
+    type('\n');
+    expect(c.text, '- [x] 끝남\n- [ ] ');
+    backspace();
+    expect(c.text, '- [x] 끝남\n', reason: '숨은 기호는 한 번에 지운다');
+  });
 }
