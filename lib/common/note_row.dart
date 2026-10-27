@@ -49,12 +49,18 @@ class _NoteRowState extends State<NoteRow> {
   bool _editingBody = false;
   bool _hover = false;
 
-  /// 고르는 목록에서는 마우스를 올리면 살짝 밝힌다
-  Widget _hoverable(bool on, Widget child) => on
+  /// 고르는 목록에서는 마우스를 올리면 살짝 밝히고, 줄 어디를 눌러도 고른다
+  Widget _hoverable(bool on, bool canOpen, Widget child) => on
       ? MouseRegion(
+          cursor: SystemMouseCursors.click,
           onEnter: (_) => setState(() => _hover = true),
           onExit: (_) => setState(() => _hover = false),
-          child: child,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _onTitleTap(canOpen),
+            onSecondaryTapDown: _editable ? _showMenu : null,
+            child: child,
+          ),
         )
       : child;
 
@@ -149,6 +155,7 @@ class _NoteRowState extends State<NoteRow> {
       children: [
         _hoverable(
           selectable,
+          canOpen,
           AnimatedContainer(
             duration: JbMotion.of(context, JbMotion.dot),
             curve: JbMotion.curve,

@@ -117,7 +117,7 @@ void main() {
         home: const Material(child: DashboardPage()),
       ),
     );
-    final input = find.widgetWithText(TextField, '+ 새 메모 (제목이 곧 할 일)');
+    final input = find.widgetWithText(TextField, '+ 새 메모');
     await tester.enterText(input, '장보기');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();

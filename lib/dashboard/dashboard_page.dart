@@ -504,16 +504,34 @@ class _ScheduleCard extends StatelessWidget {
     final events = data.eventsOn(day);
     final next = data.isViewingToday ? data.nextEvent : null;
     final tomorrow = DateTime(day.year, day.month, day.day + 1);
+    final motion = JbMotion.of(context, JbMotion.open);
+    // 날짜를 넘기면 일정이 살짝 밀려 올라오며 바뀐다
+    Widget fadeSlide(Widget child, Animation<double> anim) => FadeTransition(
+      opacity: anim,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(0, 0.04),
+          end: Offset.zero,
+        ).animate(anim),
+        child: child,
+      ),
+    );
+    Widget topStack(Widget? current, List<Widget> previous) =>
+        Stack(alignment: Alignment.topLeft, children: [...previous, ?current]);
 
     return DashCard(
       header: Row(
         children: [
           _NavButton(icon: Icons.chevron_left, onTap: () => data.shiftDay(-1)),
           Expanded(
-            child: Text(
-              data.isViewingToday ? '오늘 · ${shortDate(day)}' : shortDate(day),
-              textAlign: TextAlign.center,
-              style: JbText.cardTitle,
+            child: AnimatedSwitcher(
+              duration: JbMotion.of(context, JbMotion.memo),
+              child: Text(
+                data.isViewingToday ? '오늘 · ${shortDate(day)}' : shortDate(day),
+                key: ValueKey(day),
+                textAlign: TextAlign.center,
+                style: JbText.cardTitle,
+              ),
             ),
           ),
           _NavButton(icon: Icons.chevron_right, onTap: () => data.shiftDay(1)),
@@ -553,28 +571,52 @@ class _ScheduleCard extends StatelessWidget {
               ),
             ),
           if (data.canQuickAdd) const QuickAdd(key: ValueKey('quick-add')),
-          if (events.isEmpty)
-            Text('일정 없음', style: JbText.body.copyWith(color: c.textMuted)),
-          for (final e in events)
-            _EventRow(event: e, isNext: next != null && e.sameAs(next)),
-          if (data.isViewingToday) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: JbSpace.m),
-              child: Divider(height: 1, color: c.divider),
-            ),
-            Text(
-              '내일 (${weekdayName(tomorrow)}) 미리보기',
-              style: JbText.caption.copyWith(
-                color: c.textMuted,
-                fontWeight: FontWeight.w600,
+          AnimatedSize(
+            duration: motion,
+            curve: JbMotion.curve,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: motion,
+              switchInCurve: JbMotion.curve,
+              switchOutCurve: JbMotion.curve,
+              transitionBuilder: fadeSlide,
+              layoutBuilder: topStack,
+              child: Column(
+                key: ValueKey(day),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (events.isEmpty)
+                    Text(
+                      '일정 없음',
+                      style: JbText.body.copyWith(color: c.textMuted),
+                    ),
+                  for (final e in events)
+                    _EventRow(event: e, isNext: next != null && e.sameAs(next)),
+                  if (data.isViewingToday) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: JbSpace.m),
+                      child: Divider(height: 1, color: c.divider),
+                    ),
+                    Text(
+                      '내일 (${weekdayName(tomorrow)}) 미리보기',
+                      style: JbText.caption.copyWith(
+                        color: c.textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: JbSpace.xs),
+                    for (final e in data.eventsOn(tomorrow).take(3))
+                      _EventRow(event: e, isNext: false, dim: true),
+                    if (data.eventsOn(tomorrow).isEmpty)
+                      Text(
+                        '일정 없음',
+                        style: JbText.caption.copyWith(color: c.textMuted),
+                      ),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: JbSpace.xs),
-            for (final e in data.eventsOn(tomorrow).take(3))
-              _EventRow(event: e, isNext: false, dim: true),
-            if (data.eventsOn(tomorrow).isEmpty)
-              Text('일정 없음', style: JbText.caption.copyWith(color: c.textMuted)),
-          ],
+          ),
         ],
       ),
     );
@@ -1042,7 +1084,7 @@ class _NewNoteField extends StatelessWidget {
         style: JbText.body.copyWith(fontSize: 15),
         cursorColor: c.accent,
         decoration: InputDecoration(
-          hintText: '+ 새 메모 (제목이 곧 할 일)',
+          hintText: '+ 새 메모',
           hintStyle: JbText.body.copyWith(fontSize: 15, color: c.textMuted),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
