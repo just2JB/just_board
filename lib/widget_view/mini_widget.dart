@@ -275,7 +275,7 @@ class _MiniMonth extends StatelessWidget {
     final first = DateTime(today.year, today.month);
     final daysInMonth = DateTime(today.year, today.month + 1, 0).day;
     final cells = <DateTime?>[
-      for (var i = 0; i < first.weekday - 1; i++) null, // 월요일 시작
+      for (var i = 0; i < first.weekday % 7; i++) null, // 일요일 시작
       for (var d = 1; d <= daysInMonth; d++)
         DateTime(today.year, today.month, d),
     ];
@@ -291,7 +291,7 @@ class _MiniMonth extends StatelessWidget {
         const SizedBox(height: JbSpace.xs),
         Row(
           children: [
-            for (final w in ['월', '화', '수', '목', '금', '토', '일'])
+            for (final w in ['일', '월', '화', '수', '목', '금', '토'])
               Expanded(
                 child: Text(w, textAlign: TextAlign.center, style: small),
               ),
@@ -299,7 +299,7 @@ class _MiniMonth extends StatelessWidget {
         ),
         for (var r = 0; r < cells.length; r += 7)
           SizedBox(
-            height: 24,
+            height: 32,
             child: Row(
               children: [
                 for (final day in cells.sublist(r, r + 7))

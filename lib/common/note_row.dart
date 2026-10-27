@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -20,7 +21,6 @@ class NoteRow extends StatefulWidget {
     required this.onToggle,
     this.rank,
     this.expandable = false,
-    this.showTag = false,
     this.onEdit,
     this.onPin,
     this.onDelete,
@@ -30,7 +30,6 @@ class NoteRow extends StatefulWidget {
   final VoidCallback onToggle;
   final int? rank;
   final bool expandable;
-  final bool showTag;
   final NoteEdit? onEdit;
   final VoidCallback? onPin;
   final VoidCallback? onDelete;
@@ -47,6 +46,26 @@ class _NoteRowState extends State<NoteRow> {
   bool get _editable => widget.onEdit != null;
 
   void _editTitle() => setState(() => _editingTitle = true);
+
+  // onDoubleTap을 같이 걸면 한 번 누른 것도 더블클릭인지 기다리느라
+  // 300ms 늦게 펼쳐진다. 누르자마자 펼치고, 곧바로 또 누르면 제목 고치기로 바꾼다.
+  DateTime? _lastTap;
+
+  void _onTitleTap(bool canOpen) {
+    final now = DateTime.now();
+    final last = _lastTap;
+    final isDouble = last != null && now.difference(last) < kDoubleTapTimeout;
+    _lastTap = isDouble ? null : now;
+    if (isDouble && _editable) {
+      // 첫 번째 탭에서 바꾼 펼침 상태는 되돌린다
+      setState(() {
+        if (canOpen) _open = !_open;
+        _editingTitle = true;
+      });
+      return;
+    }
+    if (canOpen) setState(() => _open = !_open);
+  }
 
   void _editBody() => setState(() {
     _open = true;
@@ -125,10 +144,9 @@ class _NoteRowState extends State<NoteRow> {
                             : MouseCursor.defer,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: canOpen
-                              ? () => setState(() => _open = !_open)
+                          onTap: canOpen || _editable
+                              ? () => _onTitleTap(canOpen)
                               : null,
-                          onDoubleTap: _editable ? _editTitle : null,
                           onSecondaryTapDown: _editable ? _showMenu : null,
                           child: _StrikeText(
                             note.title,
@@ -147,13 +165,6 @@ class _NoteRowState extends State<NoteRow> {
                 Tooltip(
                   message: '내용 있음',
                   child: Icon(Icons.notes, size: 14, color: c.textMuted),
-                ),
-              ],
-              if (widget.showTag) ...[
-                const SizedBox(width: JbSpace.s),
-                Text(
-                  note.tag,
-                  style: JbText.caption.copyWith(color: c.textMuted),
                 ),
               ],
               if (widget.rank != null && !note.done) ...[

@@ -6,7 +6,7 @@ import 'package:window_manager/window_manager.dart';
 enum ViewMode {
   widgetS(Size(220, 76)),
   widgetM(Size(260, 276)),
-  widgetL(Size(320, 600)),
+  widgetL(Size(320, 650)),
   dashboard(Size(1100, 720));
 
   const ViewMode(this.size);
@@ -141,8 +141,9 @@ class WindowModeController extends ValueNotifier<ViewMode> with WindowListener {
     await windowManager.setSkipTaskbar(false);
     await windowManager.setResizable(true);
     await windowManager.setMaximizable(true);
-    // -1은 최대 크기 제한 없음
-    await windowManager.setMaximumSize(const Size(-1, -1));
+    // 위젯 최대 크기를 풀어야 최대화가 화면을 꽉 채운다.
+    // 플러그인이 음수는 무시해서 아주 큰 값으로 푼다
+    await windowManager.setMaximumSize(const Size(100000, 100000));
     await windowManager.setSize(ViewMode.dashboard.size);
     await windowManager.setMinimumSize(const Size(480, 420));
     await windowManager.center();
