@@ -5,8 +5,36 @@
 #include "flutter_window.h"
 #include "utils.h"
 
+namespace {
+
+// 이미 켜진 just_board가 있으면 그 창에 신호만 보내고 true를 돌려준다.
+// 뮤텍스는 프로세스가 끝날 때 윈도우가 알아서 닫는다.
+bool HandOffToRunningInstance() {
+  ::CreateMutexW(nullptr, TRUE, L"Local\\just_board_single_instance");
+  if (::GetLastError() != ERROR_ALREADY_EXISTS) {
+    return false;
+  }
+  // 다른 Flutter 앱과 창 클래스가 같아서 제목까지 맞춰 찾는다
+  HWND existing =
+      ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"just_board");
+  if (existing) {
+    // 방금 사용자가 켠 이 프로세스가 앞으로 띄울 권한을 넘겨준다
+    DWORD pid = 0;
+    ::GetWindowThreadProcessId(existing, &pid);
+    ::AllowSetForegroundWindow(pid);
+    ::PostMessage(existing, ActivateExistingMessage(), 0, 0);
+  }
+  return true;
+}
+
+}  // namespace
+
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  if (HandOffToRunningInstance()) {
+    return EXIT_SUCCESS;
+  }
+
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {

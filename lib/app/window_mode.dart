@@ -155,6 +155,15 @@ class WindowModeController extends ValueNotifier<ViewMode> with WindowListener {
     await _setMode(value.isWidget ? ViewMode.dashboard : _lastWidget);
   });
 
+  /// 앱을 한 번 더 켜려고 했을 때: 숨겨져 있든 위젯이든 대시보드를 앞으로 띄운다.
+  /// 이미 대시보드면 다른 창 뒤에 있어도 앞으로 올린다
+  Future<void> bringToFront() => _enqueue(() async {
+    if (!await windowManager.isVisible()) await windowManager.show();
+    if (await windowManager.isMinimized()) await windowManager.restore();
+    if (value.isWidget) await _setMode(ViewMode.dashboard);
+    await windowManager.focus();
+  });
+
   /// 대시보드의 닫기: 위젯까지 숨겨서 트레이에만 남긴다.
   /// 트레이 아이콘을 누르면 다시 대시보드로 열린다.
   Future<void> closeToTray() => _enqueue(() async {
