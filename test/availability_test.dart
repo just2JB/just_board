@@ -84,7 +84,7 @@ void main() {
     expect(freeTimeText([busy]), '11.17 화  가능한 시간 없음');
   });
 
-  testWidgets('제목 줄 버튼으로 가능한 시간 창을 연다', (tester) async {
+  testWidgets('일정 카드 머리의 버튼으로 가능한 시간 창을 연다', (tester) async {
     tester.view.physicalSize = const Size(1100, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
