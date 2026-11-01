@@ -13,6 +13,7 @@ import '../data/sample_data.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import 'availability_view.dart';
 import 'login_card.dart';
 import 'month_calendar.dart';
 import 'note_detail.dart';
@@ -186,6 +187,11 @@ class _TitleBar extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+          _BarButton(
+            icon: Icons.event_available_outlined,
+            tooltip: '가능한 시간',
+            onTap: () => showAvailabilityDialog(context),
           ),
           if (isDesktop) ...[
             _BarButton(
