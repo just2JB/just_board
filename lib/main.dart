@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app/app.dart';
@@ -17,6 +18,14 @@ Future<void> main() async {
     await windowManager.ensureInitialized();
     await WindowModeController.instance.applyInitial();
     await AppTray().init();
+    // 이미 켜져 있는데 또 실행하면 새 창 대신 여기로 신호가 온다 (windows/runner)
+    const MethodChannel('just_board/instance').setMethodCallHandler((
+      call,
+    ) async {
+      if (call.method == 'activate') {
+        await WindowModeController.instance.bringToFront();
+      }
+    });
   }
   // 저장된 로그인 상태만 읽고(네트워크 없음) 데이터는 뜬 다음에 받는다
   await Remote.init();
