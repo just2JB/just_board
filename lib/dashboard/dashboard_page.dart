@@ -217,11 +217,6 @@ class _TitleBar extends StatelessWidget {
               ),
             ),
           ),
-          _BarButton(
-            icon: Icons.event_available_outlined,
-            tooltip: '가능한 시간',
-            onTap: () => showAvailabilityDialog(context),
-          ),
           if (isDesktop) ...[
             _BarButton(
               icon: Icons.picture_in_picture_alt_outlined,
@@ -564,6 +559,17 @@ class _ScheduleCard extends StatelessWidget {
             ),
           ),
           _NavButton(icon: Icons.chevron_right, onTap: () => data.shiftDay(1)),
+          const SizedBox(width: JbSpace.m),
+          // 이 날이 든 주의 빈 시간을 웬투밋처럼 본다
+          Tooltip(
+            message: '가능한 시간',
+            child: _NavButton(
+              icon: Icons.event_available_outlined,
+              size: 16,
+              color: c.accent,
+              onTap: () => showAvailabilityDialog(context),
+            ),
+          ),
         ],
       ),
       child: Column(
@@ -644,10 +650,17 @@ class _ScheduleCard extends StatelessWidget {
 }
 
 class _NavButton extends StatelessWidget {
-  const _NavButton({required this.icon, required this.onTap});
+  const _NavButton({
+    required this.icon,
+    required this.onTap,
+    this.size = 18,
+    this.color,
+  });
 
   final IconData icon;
   final VoidCallback onTap;
+  final double size;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -655,7 +668,7 @@ class _NavButton extends StatelessWidget {
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: onTap,
-        child: Icon(icon, size: 18, color: context.colors.textMuted),
+        child: Icon(icon, size: size, color: color ?? context.colors.textMuted),
       ),
     );
   }
