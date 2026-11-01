@@ -14,6 +14,7 @@ import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import 'availability_view.dart';
+import 'event_edit.dart';
 import 'login_card.dart';
 import 'month_calendar.dart';
 import 'note_detail.dart';
@@ -691,7 +692,20 @@ class _EventRow extends StatelessWidget {
     final c = context.colors;
     final past = !dim && !event.allDay && event.end.isBefore(DateTime.now());
     final color = (past || dim) ? c.textMuted : c.text;
+    final row = _row(context, c, color);
+    // 구글 캘린더 일정은 눌러서 고치거나 지운다
+    if (!SampleData.instance.canEdit(event)) return row;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showEventEditDialog(context, event),
+        child: row,
+      ),
+    );
+  }
 
+  Widget _row(BuildContext context, JbColors c, Color color) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: JbSpace.xs),
       child: IntrinsicHeight(

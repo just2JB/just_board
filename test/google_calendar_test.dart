@@ -57,4 +57,49 @@ void main() {
     expect(day['start'], {'date': '2026-11-03'});
     expect(day['end'], {'date': '2026-11-04'});
   });
+  test('구글 id를 읽고, 앱 id는 구글이 받는 글자만 쓴다', () {
+    final e = eventFromJson({
+      'id': 'abc123',
+      'summary': '회의',
+      'start': {'date': '2026-11-03'},
+      'end': {'date': '2026-11-04'},
+    })!;
+    expect(e.id, 'abc123');
+    final id = newEventId();
+    expect(id, matches(RegExp(r'^[0-9a-f]{32}$')));
+  });
+
+  test('고칠 때는 종일↔시각 칸과 지운 장소를 분명히 비운다', () {
+    final timed = eventPatchJson(
+      CalendarEvent(
+        id: 'x',
+        start: DateTime.utc(2026, 11, 27, 6),
+        end: DateTime.utc(2026, 11, 27, 7),
+        title: '팀플',
+      ),
+    );
+    expect(timed['location'], '');
+    expect(timed['start'], {
+      'date': null,
+      'dateTime': '2026-11-27T15:00:00+09:00',
+      'timeZone': 'Asia/Seoul',
+    });
+
+    final day = eventPatchJson(
+      CalendarEvent(
+        id: 'x',
+        start: DateTime(2026, 11, 3),
+        end: DateTime(2026, 11, 4),
+        title: '축제',
+        location: '운동장',
+        allDay: true,
+      ),
+    );
+    expect(day['location'], '운동장');
+    expect(day['end'], {
+      'date': '2026-11-04',
+      'dateTime': null,
+      'timeZone': null,
+    });
+  });
 }

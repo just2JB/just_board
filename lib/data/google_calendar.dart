@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import '../app/platform.dart';
 import '../common/links.dart';
 import 'models.dart';
+import 'remote.dart' show newId;
 
 /// 구글 캘린더 (기본 캘린더 하나). 패키지 없이 REST로 부른다.
 ///
@@ -144,13 +145,42 @@ class GoogleCalendar {
     return events;
   }
 
+  /// 새 일정. id를 앱에서 정해 보내서, 응답을 못 받고 다시 보내도 두 개가 안 생긴다.
+  /// 이미 들어가 있으면(409) 마지막 내용으로 고친다.
   static Future<CalendarEvent?> insert(CalendarEvent e) async {
+    try {
+      final j = await _call(
+        'POST',
+        Uri.parse('$_api/events'),
+        body: {'id': ?e.id, ...eventToJson(e)},
+      );
+      return eventFromJson(j);
+    } on GoogleApiError catch (err) {
+      if (err.status == 409 && e.id != null) return update(e);
+      rethrow;
+    }
+  }
+
+  /// 제목 · 시각 · 장소만 바꾼다. 설명, 참석자, 알림은 그대로 둔다.
+  static Future<CalendarEvent?> update(CalendarEvent e) async {
     final j = await _call(
-      'POST',
-      Uri.parse('$_api/events'),
-      body: eventToJson(e),
+      'PATCH',
+      Uri.parse('$_api/events/${Uri.encodeComponent(e.id!)}'),
+      body: eventPatchJson(e),
     );
     return eventFromJson(j);
+  }
+
+  /// 지운다. 이미 없으면(404, 410) 지운 걸로 본다.
+  static Future<void> delete(String id) async {
+    try {
+      await _call(
+        'DELETE',
+        Uri.parse('$_api/events/${Uri.encodeComponent(id)}'),
+      );
+    } on GoogleApiError catch (err) {
+      if (err.status != 404 && err.status != 410) rethrow;
+    }
   }
 
   // ── 내부 ──────────────────────────────────────────
@@ -173,7 +203,7 @@ class GoogleCalendar {
       final text = await res.transform(utf8.decoder).join();
       if (res.statusCode >= 400) {
         if (res.statusCode == 401) _accessToken = null;
-        throw Exception('구글 캘린더 ${res.statusCode}: $text');
+        throw GoogleApiError(res.statusCode, text);
       }
       return text.isEmpty ? {} : jsonDecode(text) as Map<String, dynamic>;
     } finally {
@@ -245,6 +275,22 @@ class GoogleCalendar {
   }
 }
 
+/// 구글이 거절한 요청 (400, 403, 409 …)
+class GoogleApiError implements Exception {
+  const GoogleApiError(this.status, this.body);
+  final int status;
+  final String body;
+
+  @override
+  String toString() => switch (status) {
+    403 => '구글 캘린더 403: 이 일정은 고칠 권한이 없어 (초대받은 일정일 수 있어)',
+    _ => '구글 캘린더 $status: $body',
+  };
+}
+
+/// 앱에서 만드는 일정 id. 구글은 소문자 a-v와 숫자만 받아서 uuid의 16진수만 쓴다.
+String newEventId() => newId().replaceAll('-', '');
+
 class _TokenRevoked implements Exception {
   const _TokenRevoked();
   @override
@@ -264,12 +310,31 @@ CalendarEvent? eventFromJson(Map<String, dynamic> j) {
       ? DateTime.parse(m['date'] as String)
       : DateTime.parse(m['dateTime'] as String).toLocal();
   return CalendarEvent(
+    id: j['id'] as String?,
     start: parse(s),
     end: parse(e),
     title: (j['summary'] as String?) ?? '(제목 없음)',
     location: j['location'] as String?,
     allDay: allDay,
   );
+}
+
+/// 고칠 때 보낼 내용. PATCH는 안 보낸 칸을 그대로 두므로, 종일 ↔ 시각 일정을
+/// 바꿀 때 남는 칸과 지운 장소를 null / 빈 값으로 분명히 비운다.
+Map<String, dynamic> eventPatchJson(CalendarEvent e) {
+  final j = eventToJson(e);
+  Map<String, dynamic> time(String key) => {
+    'date': null,
+    'dateTime': null,
+    'timeZone': null,
+    ...j[key] as Map<String, dynamic>,
+  };
+  return {
+    ...j,
+    'location': e.location ?? '',
+    'start': time('start'),
+    'end': time('end'),
+  };
 }
 
 Map<String, dynamic> eventToJson(CalendarEvent e) {

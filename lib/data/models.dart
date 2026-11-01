@@ -8,7 +8,12 @@ class CalendarEvent {
     this.location,
     this.isClass = false,
     this.allDay = false,
+    this.id,
   });
+
+  /// 구글 캘린더 일정 id. 앱에서 만든 일정은 넣기 전에 앱이 정한다.
+  /// 시간표에서만 온 수업처럼 구글에 없는 일정은 null (고칠 수 없음).
+  final String? id;
 
   final DateTime start;
 
@@ -26,6 +31,16 @@ class CalendarEvent {
   /// 시간표 일정은 부를 때마다 새로 만들어져서, 같은 일정인지는 내용으로 비교한다
   bool sameAs(CalendarEvent other) =>
       start == other.start && title == other.title;
+
+  CalendarEvent withId(String id) => CalendarEvent(
+    start: start,
+    end: end,
+    title: title,
+    location: location,
+    isClass: isClass,
+    allDay: allDay,
+    id: id,
+  );
 }
 
 /// 할 일과 메모를 합친 것. 제목이 곧 할 일이고, 내용은 있어도 되고 없어도 된다.

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthRetryableFetchException;
 
+import 'google_calendar.dart' show newEventId;
 import 'models.dart';
 import 'remote.dart';
 
@@ -21,9 +22,9 @@ class OfflineCache {
     this.ddays = const [],
     this.events = const [],
     Map<String, Map<String, dynamic>>? pendingNotes,
-    List<CalendarEvent>? pendingEvents,
+    Map<String, EventChange>? pendingEvents,
   }) : pendingNotes = pendingNotes ?? {},
-       pendingEvents = pendingEvents ?? [];
+       pendingEvents = pendingEvents ?? {};
 
   /// 로그인한 계정. 다른 계정으로 로그인하면 이 저장분은 안 쓴다.
   final String account;
@@ -34,8 +35,8 @@ class OfflineCache {
   /// 메모 id → 서버에 보낼 행(마지막 상태만). deleted_at이 있으면 지운 것.
   final Map<String, Map<String, dynamic>> pendingNotes;
 
-  /// 오프라인일 때 넣은 구글 일정
-  final List<CalendarEvent> pendingEvents;
+  /// 아직 구글에 못 보낸 일정 변경 (일정 id → 마지막 변경)
+  final Map<String, EventChange> pendingEvents;
 
   static const _key = 'just_board.offline.v1';
 
@@ -47,7 +48,7 @@ class OfflineCache {
     ],
     'events': [for (final e in events) cachedEventToJson(e)],
     'pendingNotes': pendingNotes,
-    'pendingEvents': [for (final e in pendingEvents) cachedEventToJson(e)],
+    'pendingEvents': [for (final c in pendingEvents.values) c.toJson()],
   };
 
   factory OfflineCache.fromJson(Map<String, dynamic> j) => OfflineCache(
@@ -72,10 +73,12 @@ class OfflineCache {
           in ((j['pendingNotes'] as Map?) ?? const {}).entries)
         key as String: Map<String, dynamic>.from(value as Map),
     },
-    pendingEvents: [
-      for (final e in (j['pendingEvents'] as List? ?? const []))
-        cachedEventFromJson(e as Map<String, dynamic>),
-    ],
+    pendingEvents: {
+      for (final c in (j['pendingEvents'] as List? ?? const []).map(
+        (c) => EventChange.fromJson(c as Map<String, dynamic>),
+      ))
+        c.event.id!: c,
+    },
   );
 
   /// 저장된 게 없거나 깨졌으면 null
@@ -148,7 +151,83 @@ bool isNetworkError(Object e) {
       s.contains('TimeoutException');
 }
 
+/// 구글에 보낼 일정 변경 하나. 같은 일정의 변경은 [queueEventChange]로 하나로 합친다.
+class EventChange {
+  const EventChange(this.op, this.event);
+
+  final EventOp op;
+
+  /// 보낼 일정의 마지막 모습 (id는 꼭 있다)
+  final CalendarEvent event;
+
+  Map<String, dynamic> toJson() => {
+    'op': op.name,
+    'event': cachedEventToJson(event),
+  };
+
+  /// 예전 저장분은 일정만 있고(넣기) id가 없어서, 그때는 새 id를 붙인다
+  factory EventChange.fromJson(Map<String, dynamic> j) {
+    if (j['op'] == null) {
+      final e = cachedEventFromJson(j);
+      return EventChange(
+        EventOp.insert,
+        e.id == null ? e.withId(newEventId()) : e,
+      );
+    }
+    return EventChange(
+      EventOp.values.byName(j['op'] as String),
+      cachedEventFromJson(j['event'] as Map<String, dynamic>),
+    );
+  }
+}
+
+enum EventOp { insert, update, delete }
+
+/// 변경을 보낼 목록에 올린다. 아직 못 보낸 같은 일정의 변경과 합친다:
+/// 넣고 고치면 고친 걸 넣고, 넣고 지우면 아예 안 보내고, 고치고 지우면 지운다.
+void queueEventChange(
+  Map<String, EventChange> queue,
+  EventOp op,
+  CalendarEvent e,
+) {
+  final id = e.id!;
+  final prev = queue[id]?.op;
+  if (prev == EventOp.insert) {
+    if (op == EventOp.delete) {
+      queue.remove(id);
+    } else {
+      queue[id] = EventChange(EventOp.insert, e);
+    }
+    return;
+  }
+  queue.remove(id); // 순서를 맨 뒤로
+  queue[id] = EventChange(op, e);
+}
+
+/// 구글에서 받은 일정 위에 아직 못 보낸 변경을 덮는다
+List<CalendarEvent> applyPendingEvents(
+  List<CalendarEvent> server,
+  Map<String, EventChange> pending,
+) {
+  final out = <CalendarEvent>[];
+  for (final e in server) {
+    final c = pending[e.id];
+    if (c == null) {
+      out.add(e);
+    } else if (c.op != EventOp.delete) {
+      out.add(c.event);
+    }
+  }
+  for (final c in pending.values) {
+    if (c.op != EventOp.delete && !out.any((e) => e.id == c.event.id)) {
+      out.add(c.event);
+    }
+  }
+  return out;
+}
+
 Map<String, dynamic> cachedEventToJson(CalendarEvent e) => {
+  'id': ?e.id,
   'title': e.title,
   'start': e.start.toIso8601String(),
   'end': e.end.toIso8601String(),
@@ -158,6 +237,7 @@ Map<String, dynamic> cachedEventToJson(CalendarEvent e) => {
 };
 
 CalendarEvent cachedEventFromJson(Map<String, dynamic> j) => CalendarEvent(
+  id: j['id'] as String?,
   title: j['title'] as String,
   start: DateTime.parse(j['start'] as String),
   end: DateTime.parse(j['end'] as String),
