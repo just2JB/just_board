@@ -6,6 +6,7 @@ import '../app/platform.dart';
 import 'ai_analysis.dart';
 import 'google_calendar.dart';
 import 'models.dart';
+import 'offline.dart';
 import 'remote.dart';
 import 'timetable.dart';
 
@@ -84,17 +85,34 @@ class SampleData extends ChangeNotifier {
       );
       _google
         ..clear()
-        ..addAll(list);
+        ..addAll(list)
+        ..addAll(_pendingEvents); // 아직 못 보낸 일정도 계속 보이게
+      _saveCache();
     } catch (e) {
-      syncError = '캘린더 불러오기 실패: $e';
+      // 끊겼으면 마지막으로 받은 일정을 그대로 보여 준다
+      if (isNetworkError(e)) {
+        _failed(e, '캘린더 불러오기 실패');
+      } else {
+        syncError = '캘린더 불러오기 실패: $e';
+      }
     }
     notifyListeners();
   }
 
-  /// 구글 캘린더에 넣고, 성공하면 화면에도 넣는다
+  /// 구글 캘린더에 넣고, 성공하면 화면에도 넣는다.
+  /// 인터넷이 없으면 화면에 먼저 넣고, 다시 연결되면 보낸다.
   Future<void> addEvent(CalendarEvent e) async {
-    final saved = await GoogleCalendar.insert(e);
-    _google.add(saved ?? e);
+    try {
+      final saved = await GoogleCalendar.insert(e);
+      _google.add(saved ?? e);
+      _saveCache();
+    } catch (err) {
+      if (!isNetworkError(err) || !usingRemote) rethrow;
+      _google.add(e);
+      _pendingEvents.add(e);
+      _failed(err, '일정 저장 실패');
+      _saveCache();
+    }
     notifyListeners();
   }
 
@@ -126,10 +144,7 @@ class SampleData extends ChangeNotifier {
       _clockDay = now;
     }
     // 15분마다, 그리고 날짜가 바뀌면 서버에서 다시 받는다
-    if (++_ticks % 15 == 0 || newDay) {
-      loadRemote();
-      loadCalendar();
-    }
+    if (++_ticks % 15 == 0 || newDay) reconnect();
     notifyListeners();
   }
 
@@ -176,7 +191,8 @@ class SampleData extends ChangeNotifier {
 
   // ── Supabase 동기화 ──────────────────────────────
   // 로그인했으면 Supabase가 원본이고, 아니면 위 예시 데이터로 돈다.
-  // 바꾸는 건 화면에 먼저 넣고 서버에는 뒤에서 보낸다.
+  // 바꾸는 건 화면에 먼저 넣고 기기에 저장한 다음 서버에는 뒤에서 보낸다.
+  // 인터넷이 끊기면 변경을 쌓아 두고, 다시 연결되면 한꺼번에 보낸다.
 
   bool get usingRemote => Remote.signedIn;
 
@@ -185,6 +201,29 @@ class SampleData extends ChangeNotifier {
 
   /// 마지막 동기화 실패 이유. 성공하면 지운다.
   String? syncError;
+
+  /// 인터넷이 끊겨서 서버에 못 닿는 중
+  bool offline = false;
+
+  /// 아직 서버에 못 보낸 메모 변경 (id → 마지막 상태)
+  final Map<String, Map<String, dynamic>> _pendingNotes = {};
+
+  /// 오프라인일 때 넣어 둔 구글 일정
+  final List<CalendarEvent> _pendingEvents = [];
+
+  /// 아직 못 보낸 변경 개수 (메모 + 일정)
+  int get pendingCount => _pendingNotes.length + _pendingEvents.length;
+
+  /// 상단 구름 아이콘에 띄울 한 줄. 문제가 없으면 null.
+  String? get syncStatus {
+    if (!usingRemote) return syncError;
+    final n = pendingCount;
+    final waiting = n > 0 ? ' · 못 보낸 변경 $n개' : '';
+    if (offline) return '오프라인$waiting\n다시 연결되면 자동으로 보내. 눌러서 지금 다시 시도';
+    if (syncError != null) return '$syncError$waiting\n눌러서 다시 시도';
+    if (n > 0) return '보내는 중$waiting';
+    return null;
+  }
 
   Future<void> start() async {
     await Remote.init();
@@ -195,6 +234,10 @@ class SampleData extends ChangeNotifier {
     if (needsLogin) {
       _clearPersonal();
     } else if (usingRemote) {
+      // 인터넷이 없어도 마지막으로 본 화면부터 띄운다
+      await _restoreCache();
+      notifyListeners();
+      await _flush();
       await loadRemote();
     }
     await loadCalendar();
@@ -203,11 +246,20 @@ class SampleData extends ChangeNotifier {
 
   Future<void> signIn(String email, String password) async {
     await Remote.signIn(email, password);
+    await _restoreCache();
+    await _flush();
     await loadRemote();
   }
 
   Future<void> signOut() async {
+    // 못 보낸 게 있으면 마지막으로 한 번 보내 본다
+    await _flush();
     await Remote.signOut();
+    _pendingNotes.clear();
+    _pendingEvents.clear();
+    offline = false;
+    _stopRetry();
+    await OfflineCache.clear();
     _clearPersonal();
     notifyListeners();
   }
@@ -225,39 +277,199 @@ class SampleData extends ChangeNotifier {
         Remote.fetchNotes(),
         Remote.fetchReminders(),
       ]);
+      // 받는 동안 바꾼 것이나 아직 못 보낸 것은 서버 내용 위에 덮는다
+      final fresh = applyPendingNotes(results[0] as List<Note>, _pendingNotes);
       notes
         ..clear()
-        ..addAll(results[0] as List<Note>);
+        ..addAll(fresh);
       ddays
         ..clear()
         ..addAll(results[1] as List<DDay>);
       syncError = null;
+      _setOnline();
+      _saveCache();
     } catch (e) {
-      syncError = '불러오기 실패: $e';
+      _failed(e, '불러오기 실패');
     }
     notifyListeners();
   }
 
-  void _push(Future<void> Function() op) {
+  // ── 기기 저장 ────────────────────────────────────
+
+  String get _account => Remote.email ?? '';
+
+  Future<void> _restoreCache() async {
+    final c = await OfflineCache.load();
+    if (c == null || c.account != _account) return;
+    notes
+      ..clear()
+      ..addAll(c.notes);
+    ddays
+      ..clear()
+      ..addAll(c.ddays);
+    _pendingNotes
+      ..clear()
+      ..addAll(c.pendingNotes);
+    _pendingEvents
+      ..clear()
+      ..addAll(c.pendingEvents);
+    if (GoogleCalendar.connected) {
+      _google
+        ..clear()
+        ..addAll(c.events);
+    }
+  }
+
+  Future<void>? _saving;
+  bool _saveAgain = false;
+
+  /// 기기에 저장. 연달아 불려도 한 번에 하나씩, 마지막 상태로.
+  void _saveCache() {
     if (!usingRemote) return;
-    op().then(
-      (_) {
-        if (syncError != null) {
-          syncError = null;
-          notifyListeners();
-        }
+    if (_saving != null) {
+      _saveAgain = true;
+      return;
+    }
+    _saving = _snapshot().save().whenComplete(() {
+      _saving = null;
+      if (_saveAgain) {
+        _saveAgain = false;
+        _saveCache();
+      }
+    });
+  }
+
+  OfflineCache _snapshot() => OfflineCache(
+    account: _account,
+    notes: [...notes],
+    ddays: [...ddays],
+    events: [..._google],
+    pendingNotes: {
+      for (final e in _pendingNotes.entries) e.key: {...e.value},
+    },
+    pendingEvents: [..._pendingEvents],
+  );
+
+  // ── 서버로 보내기 ─────────────────────────────────
+
+  /// 메모의 지금 상태를 보낼 목록에 올리고 바로 보내 본다.
+  void _push(Note note, {bool? deleted}) {
+    if (!usingRemote) return;
+    final prev = _pendingNotes[note.id];
+    final wasDeleted = prev?['deleted_at'];
+    _pendingNotes[note.id] = {
+      ...noteToRow(note),
+      'deleted_at': switch (deleted) {
+        true => DateTime.now().toUtc().toIso8601String(),
+        false => null,
+        null => wasDeleted,
       },
-      onError: (Object e) {
-        syncError = '저장 실패: $e';
+    };
+    _saveCache();
+    unawaited(_flush());
+  }
+
+  Future<void>? _flushing;
+
+  /// 쌓인 변경을 보낸다. 이미 보내는 중이면 그게 끝날 때까지 기다린다.
+  Future<void> _flush() {
+    if (!usingRemote) return Future.value();
+    return _flushing ??= _flushAll().whenComplete(() => _flushing = null);
+  }
+
+  Future<void> _flushAll() async {
+    var sent = false;
+    try {
+      // 보내는 동안 새로 바뀐 게 생기면 그것까지 보낸다
+      while (_pendingNotes.isNotEmpty) {
+        final MapEntry(key: id, value: row) = _pendingNotes.entries.first;
+        await Remote.upsertNote(row);
+        // 보내는 사이 또 바뀌었으면 남겨 두고 다음 바퀴에 보낸다
+        if (identical(_pendingNotes[id], row)) _pendingNotes.remove(id);
+        sent = true;
+      }
+      while (_pendingEvents.isNotEmpty && GoogleCalendar.connected) {
+        final e = _pendingEvents.first;
+        final saved = await GoogleCalendar.insert(e);
+        _pendingEvents.removeAt(0);
+        final i = _google.indexOf(e);
+        if (i >= 0 && saved != null) _google[i] = saved;
+        sent = true;
+      }
+      if (syncError != null || offline) {
+        syncError = null;
+        _setOnline();
         notifyListeners();
-      },
-    );
+      }
+    } catch (e) {
+      _failed(e, '저장 실패');
+      notifyListeners();
+    }
+    if (sent) {
+      _saveCache();
+      notifyListeners();
+    }
+  }
+
+  // ── 다시 연결 ─────────────────────────────────────
+
+  Timer? _retry;
+  int _retryStep = 0;
+
+  /// 끊기면 5초 → 15초 → 30초 → 1분 간격으로 다시 시도한다
+  static const _retryDelays = [5, 15, 30, 60];
+
+  void _failed(Object e, String what) {
+    if (isNetworkError(e)) {
+      offline = true;
+      syncError = null;
+      _scheduleRetry();
+    } else {
+      syncError = '$what: $e';
+    }
+  }
+
+  void _setOnline() {
+    offline = false;
+    _retryStep = 0;
+    _stopRetry();
+  }
+
+  void _stopRetry() {
+    _retry?.cancel();
+    _retry = null;
+  }
+
+  void _scheduleRetry() {
+    if (_retry != null) return;
+    final secs = _retryDelays[_retryStep.clamp(0, _retryDelays.length - 1)];
+    _retryStep++;
+    _retry = Timer(Duration(seconds: secs), () {
+      _retry = null;
+      reconnect();
+    });
+  }
+
+  bool _reconnecting = false;
+
+  /// 쌓인 변경을 보내고 최신 내용을 다시 받는다. 구름 아이콘을 눌러도 부른다.
+  Future<void> reconnect() async {
+    if (_reconnecting) return;
+    _reconnecting = true;
+    _stopRetry();
+    try {
+      await _flush();
+      await loadRemote();
+      await loadCalendar();
+    } finally {
+      _reconnecting = false;
+    }
   }
 
   void toggle(Note note) {
     note.done = !note.done;
     notifyListeners();
-    _push(() => Remote.updateNote(note));
+    _push(note);
   }
 
   /// 새 메모를 맨 위에 넣고 돌려준다. 빈 제목이면 null.
@@ -267,7 +479,7 @@ class SampleData extends ChangeNotifier {
     final n = Note(id: usingRemote ? newId() : 'n${_nextId++}', title: t);
     notes.insert(0, n);
     notifyListeners();
-    _push(() => Remote.insertNote(n));
+    _push(n);
     return n;
   }
 
@@ -277,13 +489,13 @@ class SampleData extends ChangeNotifier {
     if (t != null && t.isNotEmpty) note.title = t;
     if (body != null) note.body = body.trimRight();
     notifyListeners();
-    _push(() => Remote.updateNote(note));
+    _push(note);
   }
 
   void togglePin(Note note) {
     note.pinned = !note.pinned;
     notifyListeners();
-    _push(() => Remote.updateNote(note));
+    _push(note);
   }
 
   /// 마지막으로 지운 메모. 몇 초 동안 되돌릴 수 있다.
@@ -295,11 +507,12 @@ class SampleData extends ChangeNotifier {
     _lastDeletedIndex = notes.indexOf(note);
     if (_lastDeletedIndex < 0) return;
     notes.removeAt(_lastDeletedIndex);
-    _push(() => Remote.setDeleted(note.id, deleted: true));
     lastDeleted = note;
+    _push(note, deleted: true);
     _undoTimer?.cancel();
     _undoTimer = Timer(const Duration(seconds: 6), () {
       lastDeleted = null;
+      _saveCache();
       notifyListeners();
     });
     notifyListeners();
@@ -309,8 +522,8 @@ class SampleData extends ChangeNotifier {
     final n = lastDeleted;
     if (n == null) return;
     notes.insert(_lastDeletedIndex.clamp(0, notes.length), n);
-    _push(() => Remote.setDeleted(n.id, deleted: false));
     lastDeleted = null;
+    _push(n, deleted: false);
     _undoTimer?.cancel();
     notifyListeners();
   }

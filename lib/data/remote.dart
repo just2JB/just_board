@@ -46,19 +46,11 @@ class Remote {
     return [for (final r in rows) noteFromRow(r)];
   }
 
-  static Future<void> insertNote(Note n) =>
-      _db.from('notes').insert(noteToRow(n));
-
-  static Future<void> updateNote(Note n) =>
-      _db.from('notes').update(noteToRow(n)).eq('id', n.id);
-
-  /// 지우면 표시만 한다. 되돌리기는 표시를 지운다.
-  static Future<void> setDeleted(String id, {required bool deleted}) => _db
-      .from('notes')
-      .update({
-        'deleted_at': deleted ? DateTime.now().toUtc().toIso8601String() : null,
-      })
-      .eq('id', id);
+  /// 메모 한 개의 마지막 상태를 통째로 보낸다(없으면 넣고 있으면 고침).
+  /// 오프라인에서 쌓인 변경을 순서 걱정 없이 다시 보낼 수 있게.
+  /// 지우면 deleted_at에 표시만 하고, 되돌리기는 표시를 지운다.
+  static Future<void> upsertNote(Map<String, dynamic> row) =>
+      _db.from('notes').upsert(row, onConflict: 'id');
 
   // ── 다가오는 것 ───────────────────────────────────
 

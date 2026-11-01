@@ -143,18 +143,47 @@ class _TitleBar extends StatelessWidget {
                           style: JbText.caption.copyWith(color: c.textMuted),
                         ),
                       ),
-                      // 서버에 못 보냈으면 주황 점. 마우스 올리면 이유
+                      // 오프라인이거나 못 보낸 변경이 있으면 구름 아이콘.
+                      // 마우스 올리면 이유, 누르면 바로 다시 연결해 본다
                       _live((context) {
-                        final err = SampleData.instance.syncError;
-                        if (err == null) return const SizedBox.shrink();
+                        final data = SampleData.instance;
+                        final status = data.syncStatus;
+                        if (status == null) return const SizedBox.shrink();
+                        final pending = data.pendingCount;
                         return Padding(
                           padding: const EdgeInsets.only(right: JbSpace.m),
                           child: Tooltip(
-                            message: err,
-                            child: Icon(
-                              Icons.cloud_off,
-                              size: 14,
-                              color: c.warning,
+                            message: status,
+                            child: GestureDetector(
+                              onTap: data.reconnect,
+                              child: MouseRegion(
+                                cursor: SystemMouseCursors.click,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      data.offline
+                                          ? Icons.cloud_off
+                                          : Icons.cloud_upload_outlined,
+                                      size: 14,
+                                      color: c.warning,
+                                    ),
+                                    if (data.offline || pending > 0) ...[
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        data.offline
+                                            ? (pending > 0
+                                                  ? '오프라인 · $pending'
+                                                  : '오프라인')
+                                            : '$pending',
+                                        style: JbText.caption.copyWith(
+                                          color: c.warning,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         );
