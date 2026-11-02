@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../app/window_mode.dart';
+import '../common/busy_dot.dart';
 import '../common/format.dart';
 import '../common/note_row.dart';
 import '../data/sample_data.dart';
@@ -317,7 +318,7 @@ class _MiniMonth extends StatelessWidget {
 
   Widget _miniDay(JbColors c, DateTime day, bool isToday) {
     final isDDay = data.isDDay(day);
-    final hasEvents = data.eventsOn(day).isNotEmpty;
+    final eventCount = data.eventsOn(day).length;
     return Container(
       margin: const EdgeInsets.all(1),
       decoration: BoxDecoration(
@@ -342,11 +343,7 @@ class _MiniMonth extends StatelessWidget {
             height: isDDay ? 4 : 3,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: isDDay
-                  ? c.accent
-                  : hasEvents
-                  ? c.textMuted
-                  : Colors.transparent,
+              color: isDDay ? c.accent : busyDotColor(c, eventCount),
             ),
           ),
         ],
