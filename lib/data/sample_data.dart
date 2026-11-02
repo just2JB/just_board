@@ -87,6 +87,7 @@ class SampleData extends ChangeNotifier {
         ..clear()
         ..addAll(list)
         ..addAll(_pendingEvents); // 아직 못 보낸 일정도 계속 보이게
+      _setOnline();
       _saveCache();
     } catch (e) {
       // 끊겼으면 마지막으로 받은 일정을 그대로 보여 준다
@@ -221,7 +222,7 @@ class SampleData extends ChangeNotifier {
     final waiting = n > 0 ? ' · 못 보낸 변경 $n개' : '';
     if (offline) return '오프라인$waiting\n다시 연결되면 자동으로 보내. 눌러서 지금 다시 시도';
     if (syncError != null) return '$syncError$waiting\n눌러서 다시 시도';
-    if (n > 0) return '보내는 중$waiting';
+    // 보내는 중인 건 조용히 둔다. 타자 칠 때마다 아이콘이 깜빡이지 않게
     return null;
   }
 
@@ -396,7 +397,7 @@ class SampleData extends ChangeNotifier {
         if (i >= 0 && saved != null) _google[i] = saved;
         sent = true;
       }
-      if (syncError != null || offline) {
+      if (syncError != null || offline || _failingSince != null) {
         syncError = null;
         _setOnline();
         notifyListeners();
@@ -416,12 +417,24 @@ class SampleData extends ChangeNotifier {
   Timer? _retry;
   int _retryStep = 0;
 
-  /// 끊기면 5초 → 15초 → 30초 → 1분 간격으로 다시 시도한다
-  static const _retryDelays = [5, 15, 30, 60];
+  /// 실패하면 2초 → 4초 → 8초 → 15초 → 30초 → 1분 간격으로 다시 시도한다
+  static const _retryDelays = [2, 4, 8, 15, 30, 60];
 
-  void _failed(Object e, String what) {
+  /// 이만큼 계속 실패해야 오프라인으로 띄운다.
+  /// 한 번 끊긴 요청이나 잠깐 느린 건 다시 보내서 조용히 넘긴다.
+  static const offlineAfter = Duration(seconds: 10);
+
+  /// 연달아 실패하기 시작한 때. 한 번이라도 성공하면 지운다.
+  DateTime? _failingSince;
+
+  void _failed(Object e, String what) => reportFailure(e, what);
+
+  @visibleForTesting
+  void reportFailure(Object e, String what, {DateTime? now}) {
     if (isNetworkError(e)) {
-      offline = true;
+      final t = now ?? DateTime.now();
+      _failingSince ??= t;
+      if (t.difference(_failingSince!) >= offlineAfter) offline = true;
       syncError = null;
       _scheduleRetry();
     } else {
@@ -431,8 +444,16 @@ class SampleData extends ChangeNotifier {
 
   void _setOnline() {
     offline = false;
+    _failingSince = null;
     _retryStep = 0;
     _stopRetry();
+  }
+
+  /// 테스트용: 연결 상태를 처음으로
+  @visibleForTesting
+  void resetConnection() {
+    _setOnline();
+    syncError = null;
   }
 
   void _stopRetry() {

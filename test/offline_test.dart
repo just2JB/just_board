@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_board/data/models.dart';
 import 'package:just_board/data/offline.dart';
+import 'package:just_board/data/sample_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -74,5 +75,24 @@ void main() {
       isTrue,
     );
     expect(isNetworkError(Exception('구글 캘린더 400: bad request')), isFalse);
+  });
+
+  test('잠깐 끊긴 건 오프라인으로 안 띄우고, 10초 넘게 이어지면 띄운다', () {
+    final data = SampleData.instance..resetConnection();
+    final t0 = DateTime(2026, 11, 2, 9);
+    const err = SocketException('Connection reset');
+
+    data.reportFailure(err, '저장 실패', now: t0);
+    expect(data.offline, isFalse);
+    data.reportFailure(err, '저장 실패', now: t0.add(const Duration(seconds: 4)));
+    expect(data.offline, isFalse);
+    data.reportFailure(err, '저장 실패', now: t0.add(const Duration(seconds: 12)));
+    expect(data.offline, isTrue);
+
+    // 한 번 성공하면 처음부터 다시 센다
+    data.resetConnection();
+    data.reportFailure(err, '저장 실패', now: t0.add(const Duration(seconds: 30)));
+    expect(data.offline, isFalse);
+    data.resetConnection();
   });
 }
