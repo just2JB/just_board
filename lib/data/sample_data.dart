@@ -85,8 +85,7 @@ class SampleData extends ChangeNotifier {
       );
       _google
         ..clear()
-        ..addAll(list)
-        ..addAll(_pendingEvents); // 아직 못 보낸 일정도 계속 보이게
+        ..addAll(applyPendingEvents(list, _pendingEvents)); // 못 보낸 변경도 계속 보이게
       _setOnline();
       _saveCache();
     } catch (e) {
@@ -103,16 +102,83 @@ class SampleData extends ChangeNotifier {
   /// 구글 캘린더에 넣고, 성공하면 화면에도 넣는다.
   /// 인터넷이 없으면 화면에 먼저 넣고, 다시 연결되면 보낸다.
   Future<void> addEvent(CalendarEvent e) async {
+    final ev = e.id == null ? e.withId(newEventId()) : e;
     try {
-      final saved = await GoogleCalendar.insert(e);
-      _google.add(saved ?? e);
+      final saved = await GoogleCalendar.insert(ev);
+      _google.add(saved ?? ev);
       _saveCache();
     } catch (err) {
       if (!isNetworkError(err) || !usingRemote) rethrow;
-      _google.add(e);
-      _pendingEvents.add(e);
+      _google.add(ev);
+      queueEventChange(_pendingEvents, EventOp.insert, ev);
       _failed(err, '일정 저장 실패');
       _saveCache();
+    }
+    notifyListeners();
+  }
+
+  /// 앱에서 고칠 수 있는 일정: 구글 캘린더에 있는 것만 (시간표에서만 온 수업은 안 됨)
+  bool canEdit(CalendarEvent e) =>
+      canQuickAdd && e.id != null && _google.any((g) => g.id == e.id);
+
+  /// 일정을 고친다. 화면에 먼저 바꾸고 구글에 보낸다.
+  /// 인터넷이 없으면 들고 있다가 다시 연결되면 보내고, 구글이 거절하면 되돌린다.
+  Future<void> updateEvent(CalendarEvent before, CalendarEvent after) =>
+      _changeEvent(EventOp.update, before, after.withId(before.id!));
+
+  /// 일정을 지운다. 되돌리는 방법은 같다.
+  Future<void> deleteEvent(CalendarEvent e) =>
+      _changeEvent(EventOp.delete, e, e);
+
+  Future<void> _changeEvent(
+    EventOp op,
+    CalendarEvent before,
+    CalendarEvent after,
+  ) async {
+    final id = before.id!;
+    final i = _google.indexWhere((g) => g.id == id);
+    if (i < 0) return;
+    final old = _google[i];
+    if (op == EventOp.delete) {
+      _google.removeAt(i);
+    } else {
+      // 시간표와 합쳐 보이던 수업 표시는 구글 쪽 일정에 다시 붙는다
+      _google[i] = after;
+    }
+    notifyListeners();
+
+    // 아직 못 보낸 새 일정이면 목록에서 합치기만 한다 (넣을 때 마지막 모습으로 들어감)
+    if (_pendingEvents.containsKey(id)) {
+      queueEventChange(_pendingEvents, op, after);
+      _saveCache();
+      unawaited(_flush());
+      return;
+    }
+    try {
+      if (op == EventOp.delete) {
+        await GoogleCalendar.delete(id);
+      } else {
+        final saved = await GoogleCalendar.update(after);
+        final j = _google.indexWhere((g) => g.id == id);
+        if (saved != null && j >= 0) _google[j] = saved;
+      }
+      _saveCache();
+    } catch (err) {
+      if (isNetworkError(err) && usingRemote) {
+        queueEventChange(_pendingEvents, op, after);
+        _failed(err, '일정 저장 실패');
+        _saveCache();
+      } else {
+        // 거절당하면 원래대로
+        final j = _google.indexWhere((g) => g.id == id);
+        if (j >= 0) {
+          _google[j] = old;
+        } else {
+          _google.insert(i.clamp(0, _google.length), old);
+        }
+        notifyListeners();
+        rethrow;
+      }
     }
     notifyListeners();
   }
@@ -209,8 +275,8 @@ class SampleData extends ChangeNotifier {
   /// 아직 서버에 못 보낸 메모 변경 (id → 마지막 상태)
   final Map<String, Map<String, dynamic>> _pendingNotes = {};
 
-  /// 오프라인일 때 넣어 둔 구글 일정
-  final List<CalendarEvent> _pendingEvents = [];
+  /// 아직 구글에 못 보낸 일정 변경 (일정 id → 마지막 변경)
+  final Map<String, EventChange> _pendingEvents = {};
 
   /// 아직 못 보낸 변경 개수 (메모 + 일정)
   int get pendingCount => _pendingNotes.length + _pendingEvents.length;
@@ -348,7 +414,7 @@ class SampleData extends ChangeNotifier {
     pendingNotes: {
       for (final e in _pendingNotes.entries) e.key: {...e.value},
     },
-    pendingEvents: [..._pendingEvents],
+    pendingEvents: {..._pendingEvents},
   );
 
   // ── 서버로 보내기 ─────────────────────────────────
@@ -390,11 +456,27 @@ class SampleData extends ChangeNotifier {
         sent = true;
       }
       while (_pendingEvents.isNotEmpty && GoogleCalendar.connected) {
-        final e = _pendingEvents.first;
-        final saved = await GoogleCalendar.insert(e);
-        _pendingEvents.removeAt(0);
-        final i = _google.indexOf(e);
-        if (i >= 0 && saved != null) _google[i] = saved;
+        final MapEntry(key: id, value: change) = _pendingEvents.entries.first;
+        final e = change.event;
+        CalendarEvent? saved;
+        try {
+          saved = switch (change.op) {
+            EventOp.insert => await GoogleCalendar.insert(e),
+            EventOp.update => await GoogleCalendar.update(e),
+            EventOp.delete => await GoogleCalendar.delete(id).then((_) => null),
+          };
+        } on GoogleApiError {
+          // 구글이 거절한 변경(권한 없음, 그새 지워진 일정 등)은 계속 붙잡지 않는다.
+          // 다음에 불러올 때 구글 내용으로 돌아간다.
+          if (identical(_pendingEvents[id], change)) _pendingEvents.remove(id);
+          rethrow;
+        }
+        // 보내는 사이 또 바뀌었으면 남겨 두고 다음 바퀴에 보낸다
+        if (identical(_pendingEvents[id], change)) {
+          _pendingEvents.remove(id);
+          final i = _google.indexWhere((g) => g.id == id);
+          if (i >= 0 && saved != null) _google[i] = saved;
+        }
         sent = true;
       }
       if (syncError != null || offline || _failingSince != null) {
@@ -693,6 +775,7 @@ List<CalendarEvent> mergeWithClasses(
     for (final g in extra)
       if (classes.where((c) => same(g, c)).firstOrNull case final c?)
         CalendarEvent(
+          id: g.id,
           start: g.start,
           end: g.end,
           title: g.title,

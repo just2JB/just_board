@@ -191,7 +191,7 @@ class _QuickAddState extends State<QuickAdd> {
             _Confirm(event: pending, busy: _busy, onEdit: _editPending),
           if (_error != null) _Line(_error!, color: c.warning),
           if (draft != null)
-            _ManualForm(
+            EventForm(
               key: ValueKey('quick-add-form-$_draftKey'),
               initial: draft,
               busy: _busy,
@@ -226,25 +226,36 @@ InputDecoration _boxDecoration(JbColors c, String hint) => InputDecoration(
 
 /// 직접 입력 칸: 제목, 날짜, 시작–끝(종일이면 없음), 장소.
 /// 날짜·시각 칸은 "내일", "오후 3시"처럼 써도 읽고, 읽은 결과를 옆에 보여 준다.
-class _ManualForm extends StatefulWidget {
-  const _ManualForm({
+/// 일정 고치기 창에서도 같은 칸을 쓴다 ([submitLabel] 저장, [onDelete] 삭제).
+class EventForm extends StatefulWidget {
+  const EventForm({
     super.key,
     required this.initial,
     required this.busy,
     required this.onAdd,
     required this.onCancel,
+    this.submitLabel = '등록',
+    this.onDelete,
+    this.bordered = true,
   });
 
   final EventDraft initial;
   final bool busy;
   final Future<bool> Function(CalendarEvent) onAdd;
   final VoidCallback onCancel;
+  final String submitLabel;
+
+  /// 있으면 왼쪽 아래에 삭제 버튼. 한 번 누르면 "정말 삭제"로 바뀌고 한 번 더 눌러야 지운다.
+  final VoidCallback? onDelete;
+
+  /// 창 안에 넣을 때는 테두리 없이
+  final bool bordered;
 
   @override
-  State<_ManualForm> createState() => _ManualFormState();
+  State<EventForm> createState() => EventFormState();
 }
 
-class _ManualFormState extends State<_ManualForm> {
+class EventFormState extends State<EventForm> {
   late final _title = TextEditingController(text: widget.initial.title);
   late final _date = TextEditingController(
     text: draftDateText(widget.initial.date),
@@ -261,6 +272,7 @@ class _ManualFormState extends State<_ManualForm> {
   late bool _allDay = widget.initial.allDay;
   final _titleFocus = FocusNode();
   String? _problem;
+  bool _confirmDelete = false;
 
   @override
   void initState() {
@@ -355,12 +367,14 @@ class _ManualFormState extends State<_ManualForm> {
         const SingleActivator(LogicalKeyboardKey.escape): widget.onCancel,
       },
       child: Container(
-        margin: const EdgeInsets.only(top: JbSpace.xs),
-        padding: const EdgeInsets.all(JbSpace.s),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(JbRadius.button),
-          border: Border.all(color: c.accent.withValues(alpha: 0.5)),
-        ),
+        margin: widget.bordered ? const EdgeInsets.only(top: JbSpace.xs) : null,
+        padding: widget.bordered ? const EdgeInsets.all(JbSpace.s) : null,
+        decoration: widget.bordered
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(JbRadius.button),
+                border: Border.all(color: c.accent.withValues(alpha: 0.5)),
+              )
+            : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -433,9 +447,28 @@ class _ManualFormState extends State<_ManualForm> {
             const SizedBox(height: JbSpace.xs),
             Row(
               children: [
+                if (widget.onDelete != null)
+                  TextButton(
+                    key: const ValueKey('event-delete'),
+                    onPressed: widget.busy
+                        ? null
+                        : () {
+                            if (_confirmDelete) return widget.onDelete!();
+                            setState(() => _confirmDelete = true);
+                          },
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    child: Text(
+                      _confirmDelete ? '정말 삭제' : '삭제',
+                      style: JbText.caption.copyWith(color: c.warning),
+                    ),
+                  ),
                 Expanded(
                   child: Text(
-                    widget.busy ? '넣는 중…' : 'Enter 등록 · Esc 취소',
+                    widget.busy
+                        ? '보내는 중…'
+                        : 'Enter ${widget.submitLabel} · Esc 취소',
                     style: JbText.caption.copyWith(
                       color: c.accent,
                       fontSize: 10.5,
@@ -460,7 +493,7 @@ class _ManualFormState extends State<_ManualForm> {
                     visualDensity: VisualDensity.compact,
                   ),
                   child: Text(
-                    '등록',
+                    widget.submitLabel,
                     style: JbText.caption.copyWith(color: Colors.white),
                   ),
                 ),
