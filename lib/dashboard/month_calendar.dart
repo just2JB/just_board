@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../common/busy_dot.dart';
 import '../common/dash_card.dart';
 import '../common/fade_in.dart';
 import '../common/live.dart';
@@ -7,7 +8,7 @@ import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
-/// 미니 달력. 일정 있는 날은 점, D-day는 보라 점.
+/// 미니 달력. 일정 있는 날은 점(일정이 많을수록 진하게), D-day는 보라 점.
 /// 날짜를 누르면 일정 카드가 그날로 넘어간다.
 class MonthCalendar extends StatefulWidget {
   const MonthCalendar({super.key});
@@ -148,7 +149,7 @@ class _DayCellState extends State<_DayCell> {
     final data = SampleData.instance;
     final day = widget.day;
     final isToday = widget.isToday;
-    final hasEvents = data.eventsOn(day).isNotEmpty;
+    final eventCount = data.eventsOn(day).length;
     final isDDay = data.isDDay(day);
     final motion = JbMotion.of(context, JbMotion.dot);
 
@@ -194,11 +195,7 @@ class _DayCellState extends State<_DayCell> {
                 height: isDDay ? 5 : 3,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isDDay
-                      ? c.accent
-                      : hasEvents
-                      ? c.textMuted
-                      : Colors.transparent,
+                  color: isDDay ? c.accent : busyDotColor(c, eventCount),
                 ),
               ),
             ],
