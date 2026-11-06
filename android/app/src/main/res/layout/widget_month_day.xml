@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 달력 위젯의 하루 칸: 위에 가는 줄, 날짜, 일정 칩 최대 4개, 넘치면 ••• -->
+<!-- 달력 위젯의 하루 칸: 위에 가는 줄, 날짜, 일정 칩 최대 8개, 넘치면 ••• -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/day_cell"
     android:layout_width="match_parent"
@@ -38,6 +38,22 @@
 
     <TextView
         android:id="@+id/chip3"
+        style="@style/WidgetChip" />
+
+    <TextView
+        android:id="@+id/chip4"
+        style="@style/WidgetChip" />
+
+    <TextView
+        android:id="@+id/chip5"
+        style="@style/WidgetChip" />
+
+    <TextView
+        android:id="@+id/chip6"
+        style="@style/WidgetChip" />
+
+    <TextView
+        android:id="@+id/chip7"
         style="@style/WidgetChip" />
 
     <TextView

@@ -105,17 +105,28 @@ class MonthWidgetProvider : HomeWidgetProvider() {
     val weeks = (lead + daysInMonth + 6) / 7
     val gridStart = TodayWidgetProvider.addDays(first.timeInMillis, -lead)
 
-    // 한 줄(한 주) 높이: 위젯 높이에서 제목 · 요일 줄을 빼고 주 수로 나눈다.
-    // 칸이 내용보다 크거나 작아도 줄이 겹치지 않게 높이를 정해 두고, 일정 칩은 들어가는 만큼만
-    val rowDp = maxOf(MIN_ROW_DP, (heightDp - HEADER_DP) / weeks)
-    val fit = ((rowDp - DAY_NUM_DP) / CHIP_DP).coerceIn(0, CHIPS.size)
+    // 한 줄(한 주) 기본 높이: 위젯 높이를 주 수로 나눈 것. 그 주에 일정이 많은 날이 있으면
+    // 그만큼 줄을 늘린다(일정을 숨기지 않음). 넘치면 달력이 위젯 안에서 스크롤된다
+    val fitRowDp = maxOf(MIN_ROW_DP, (heightDp - HEADER_DP) / weeks)
 
     val start = cal?.optLong("start") ?: 0L
     val days = cal?.optJSONObject("days")
 
+    fun entryOf(day: Long): JSONObject? =
+        if (start == 0L || days == null) null
+        else days.optJSONObject(TodayWidgetProvider.daysBetween(start, day).toString())
+    val weekRowDp = IntArray(weeks) { w ->
+      val most = (0 until 7).maxOf { d ->
+        minOf(entryOf(TodayWidgetProvider.addDays(gridStart, w * 7 + d))?.optInt("n") ?: 0, CHIPS.size + 1)
+      }
+      val more = if (most > CHIPS.size) MORE_DP else 0
+      maxOf(fitRowDp, DAY_NUM_DP + minOf(most, CHIPS.size) * CHIP_DP + more + 9)
+    }
+
     val items = RemoteViewsCompat.RemoteCollectionItems.Builder().setViewTypeCount(1)
     for (cell in 0 until weeks * 7) {
       val day = TodayWidgetProvider.addDays(gridStart, cell)
+      val rowDp = weekRowDp[cell / 7]
       val c = Calendar.getInstance().apply { timeInMillis = day }
       val inMonth = c.get(Calendar.MONTH) == first.get(Calendar.MONTH)
       val isToday = day == today
@@ -133,15 +144,11 @@ class MonthWidgetProvider : HomeWidgetProvider() {
       )
       row.setInt(R.id.day_num, "setBackgroundResource", if (isToday) R.drawable.widget_today_cell else 0)
 
-      val entry =
-          if (start == 0L || days == null) null
-          else days.optJSONObject(TodayWidgetProvider.daysBetween(start, day).toString())
+      val entry = entryOf(day)
       val chips = entry?.optJSONArray("e")
       val total = entry?.optInt("n") ?: 0
-      // 다 안 들어가면 아래에 '•••' 자리를 남긴다
-      val shown =
-          if (total <= fit) total
-          else ((rowDp - DAY_NUM_DP - MORE_DP) / CHIP_DP).coerceIn(0, CHIPS.size)
+      // 앱이 넘긴 만큼(최대 8개) 다 보여 준다. 그보다 많은 날만 '•••'
+      val shown = minOf(total, CHIPS.size)
       for ((i, chipId) in CHIPS.withIndex()) {
         val chip = if (i < shown) chips?.optJSONArray(i) else null
         if (chip == null) {
@@ -203,7 +210,10 @@ class MonthWidgetProvider : HomeWidgetProvider() {
     private const val MORE_DP = 10
     private const val MIN_ROW_DP = 40
 
-    private val CHIPS = intArrayOf(R.id.chip0, R.id.chip1, R.id.chip2, R.id.chip3)
+    private val CHIPS = intArrayOf(
+        R.id.chip0, R.id.chip1, R.id.chip2, R.id.chip3,
+        R.id.chip4, R.id.chip5, R.id.chip6, R.id.chip7,
+    )
     private val TEXT = Color.parseColor("#F2F2F2")
     private val OTHER_MONTH = Color.parseColor("#6B6B72")
     private val SUNDAY = Color.parseColor("#FF8A80")

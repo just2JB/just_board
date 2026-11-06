@@ -59,7 +59,10 @@ void main() {
     final day = days['47'] as Map<String, dynamic>;
     final events = data.eventsOn(DateTime(2026, 11, 17));
     expect(day['n'], events.length);
-    expect((day['e'] as List).length, events.length.clamp(0, 4));
+    expect(
+      (day['e'] as List).length,
+      events.length.clamp(0, HomeWidgetSync.calendarChips),
+    );
     expect((day['e'] as List).first[0], events.first.title);
     // 일정 없는 날은 빠진다
     for (final v in days.values) {
