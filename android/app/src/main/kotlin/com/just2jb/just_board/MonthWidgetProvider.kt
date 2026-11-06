@@ -48,9 +48,10 @@ class MonthWidgetProvider : HomeWidgetProvider() {
           HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("justboard://add")),
       )
       // 위젯 세로 크기(dp). 칸 높이와 칸에 넣을 일정 수를 여기에 맞춘다
+      // 위젯 세로 크기(dp). 삼성 홈은 위젯 전체를 줄여 그리지만 안쪽 dp도 같이 줄어서 이 값 그대로 쓴다
       val height =
           appWidgetManager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-      fill(context, views, id, json?.optJSONObject("cal"), now, shift, if (height > 0) height else 400)
+      fill(context, views, id, json?.optJSONObject("cal"), now, shift, if (height > 0) height else 380)
       appWidgetManager.updateAppWidget(id, views)
     }
   }
@@ -105,9 +106,9 @@ class MonthWidgetProvider : HomeWidgetProvider() {
     val weeks = (lead + daysInMonth + 6) / 7
     val gridStart = TodayWidgetProvider.addDays(first.timeInMillis, -lead)
 
-    // 한 줄(한 주) 기본 높이: 위젯 높이를 주 수로 나눈 것. 그 주에 일정이 많은 날이 있으면
-    // 그만큼 줄을 늘린다(일정을 숨기지 않음). 넘치면 달력이 위젯 안에서 스크롤된다
-    val fitRowDp = maxOf(MIN_ROW_DP, (heightDp - HEADER_DP) / weeks)
+    // 한 줄(한 주) 높이는 위젯 높이를 주 수로 나눈 것으로 고정. 칩은 그 안에 들어가는 만큼
+    val rowDp = maxOf(MIN_ROW_DP, (heightDp - HEADER_DP) / weeks)
+    val fit = ((rowDp - DAY_NUM_DP) / CHIP_DP).coerceIn(0, CHIPS.size)
 
     val start = cal?.optLong("start") ?: 0L
     val days = cal?.optJSONObject("days")
@@ -115,18 +116,9 @@ class MonthWidgetProvider : HomeWidgetProvider() {
     fun entryOf(day: Long): JSONObject? =
         if (start == 0L || days == null) null
         else days.optJSONObject(TodayWidgetProvider.daysBetween(start, day).toString())
-    val weekRowDp = IntArray(weeks) { w ->
-      val most = (0 until 7).maxOf { d ->
-        minOf(entryOf(TodayWidgetProvider.addDays(gridStart, w * 7 + d))?.optInt("n") ?: 0, CHIPS.size + 1)
-      }
-      val more = if (most > CHIPS.size) MORE_DP else 0
-      maxOf(fitRowDp, DAY_NUM_DP + minOf(most, CHIPS.size) * CHIP_DP + more + 9)
-    }
-
     val items = RemoteViewsCompat.RemoteCollectionItems.Builder().setViewTypeCount(1)
     for (cell in 0 until weeks * 7) {
       val day = TodayWidgetProvider.addDays(gridStart, cell)
-      val rowDp = weekRowDp[cell / 7]
       val c = Calendar.getInstance().apply { timeInMillis = day }
       val inMonth = c.get(Calendar.MONTH) == first.get(Calendar.MONTH)
       val isToday = day == today
@@ -147,8 +139,8 @@ class MonthWidgetProvider : HomeWidgetProvider() {
       val entry = entryOf(day)
       val chips = entry?.optJSONArray("e")
       val total = entry?.optInt("n") ?: 0
-      // 앱이 넘긴 만큼(최대 8개) 다 보여 준다. 그보다 많은 날만 '•••'
-      val shown = minOf(total, CHIPS.size)
+      // 들어가는 만큼 칩, 못 보여 준 개수는 날짜 옆에 +N
+      val shown = minOf(total, fit)
       for ((i, chipId) in CHIPS.withIndex()) {
         val chip = if (i < shown) chips?.optJSONArray(i) else null
         if (chip == null) {
@@ -171,7 +163,12 @@ class MonthWidgetProvider : HomeWidgetProvider() {
         row.setTextColor(chipId, if (inMonth) Color.WHITE else OTHER_MONTH)
         row.setViewVisibility(chipId, View.VISIBLE)
       }
-      row.setViewVisibility(R.id.day_more, if (total > shown) View.VISIBLE else View.GONE)
+      if (total > shown) {
+        row.setTextViewText(R.id.day_more, "+${total - shown}")
+        row.setViewVisibility(R.id.day_more, View.VISIBLE)
+      } else {
+        row.setViewVisibility(R.id.day_more, View.GONE)
+      }
       if (Build.VERSION.SDK_INT >= 31) {
         row.setViewLayoutHeight(R.id.day_cell, rowDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
       }
@@ -204,11 +201,11 @@ class MonthWidgetProvider : HomeWidgetProvider() {
     private const val MAX_SHIFT = 3
 
     // 높이 계산용 (dp): 제목 + 요일 줄 + 위아래 여백, 날짜 숫자 줄, 칩 한 개
-    private const val HEADER_DP = 96
-    private const val DAY_NUM_DP = 28
-    private const val CHIP_DP = 17
-    private const val MORE_DP = 10
-    private const val MIN_ROW_DP = 40
+    // 갤럭시 A54 화면에서 잰 값
+    private const val HEADER_DP = 100
+    private const val DAY_NUM_DP = 25
+    private const val CHIP_DP = 15
+    private const val MIN_ROW_DP = 32
 
     private val CHIPS = intArrayOf(
         R.id.chip0, R.id.chip1, R.id.chip2, R.id.chip3,

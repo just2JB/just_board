@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 달력 위젯 + 버튼 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="#A78BFA" />
+    <solid android:color="#99A78BFA" />
     <corners android:radius="18dp" />
 </shape>
