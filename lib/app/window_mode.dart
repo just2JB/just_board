@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// 창 하나를 위젯(S, M, L)과 대시보드로 바꿔 가며 쓴다.
@@ -32,6 +33,30 @@ class WindowModeController extends ValueNotifier<ViewMode> with WindowListener {
 
   ViewMode _lastWidget = ViewMode.widgetM;
   Rect? _lastWidgetBounds;
+
+  /// 위젯 배경 투명도 (0~100%). 0이면 불투명, 100이면 배경 없이 글자만.
+  /// 폰 홈 화면 위젯의 배경 투명도와 같은 뜻이다
+  final transparency = ValueNotifier<int>(defaultTransparency);
+  static const defaultTransparency = 0;
+  static const _transparencyKey = 'widget_transparency';
+
+  Future<void> loadTransparency() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      transparency.value = (p.getInt(_transparencyKey) ?? defaultTransparency)
+          .clamp(0, 100);
+    } catch (_) {}
+  }
+
+  /// 바꾸면 바로 그리고, 저장은 뒤에서
+  void setTransparency(int percent) {
+    final v = percent.clamp(0, 100);
+    if (v == transparency.value) return;
+    transparency.value = v;
+    SharedPreferences.getInstance()
+        .then((p) => p.setInt(_transparencyKey, v))
+        .catchError((_) => false);
+  }
 
   /// 지금 위젯 창 크기. 가장자리를 끌면 따라 바뀐다
   final widgetSize = ValueNotifier<Size>(ViewMode.widgetM.size);

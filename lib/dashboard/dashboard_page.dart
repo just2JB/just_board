@@ -8,6 +8,7 @@ import '../common/fade_in.dart';
 import '../common/format.dart';
 import '../common/live.dart';
 import '../common/note_row.dart';
+import '../common/swipe_nav.dart';
 import '../data/models.dart';
 import '../data/sample_data.dart';
 import '../search/search_dialog.dart';
@@ -607,41 +608,58 @@ class _ScheduleCard extends StatelessWidget {
               ),
             ),
           if (data.canQuickAdd) const QuickAdd(key: ValueKey('quick-add')),
-          // 날짜를 넘기면 이전 일정은 바로 빠지고 새 일정만 살짝 떠오른다
-          FadeIn(
-            key: ValueKey(day),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (events.isEmpty)
-                  Text(
-                    '일정 없음',
-                    style: JbText.body.copyWith(color: c.textMuted),
-                  ),
-                for (final e in events)
-                  EventRow(event: e, isNext: next != null && e.sameAs(next)),
-                if (data.isViewingToday) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: JbSpace.m),
-                    child: Divider(height: 1, color: c.divider),
-                  ),
-                  Text(
-                    '내일 (${weekdayName(tomorrow)}) 미리보기',
-                    style: JbText.caption.copyWith(
-                      color: c.textMuted,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: JbSpace.xs),
-                  for (final e in data.eventsOn(tomorrow).take(3))
-                    EventRow(event: e, isNext: false, dim: true),
-                  if (data.eventsOn(tomorrow).isEmpty)
-                    Text(
-                      '일정 없음',
-                      style: JbText.caption.copyWith(color: c.textMuted),
-                    ),
-                ],
-              ],
+          // 날짜를 넘기면 이전 일정은 바로 빠지고 새 일정만 살짝 떠오른다.
+          // 옆으로 밀거나 트랙패드로 밀어도 하루씩 넘어간다
+          SwipeNav(
+            onPrev: () => data.shiftDay(-1),
+            onNext: () => data.shiftDay(1),
+            child: ConstrainedBox(
+              // 일정이 없는 날도 밀 자리가 있게
+              constraints: const BoxConstraints(
+                minHeight: 64,
+                minWidth: double.infinity,
+              ),
+              child: FadeIn(
+                key: ValueKey(day),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (events.isEmpty)
+                      Text(
+                        '일정 없음',
+                        style: JbText.body.copyWith(color: c.textMuted),
+                      ),
+                    for (final e in events)
+                      EventRow(
+                        event: e,
+                        isNext: next != null && e.sameAs(next),
+                      ),
+                    if (data.isViewingToday) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: JbSpace.m,
+                        ),
+                        child: Divider(height: 1, color: c.divider),
+                      ),
+                      Text(
+                        '내일 (${weekdayName(tomorrow)}) 미리보기',
+                        style: JbText.caption.copyWith(
+                          color: c.textMuted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: JbSpace.xs),
+                      for (final e in data.eventsOn(tomorrow).take(3))
+                        EventRow(event: e, isNext: false, dim: true),
+                      if (data.eventsOn(tomorrow).isEmpty)
+                        Text(
+                          '일정 없음',
+                          style: JbText.caption.copyWith(color: c.textMuted),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ],
