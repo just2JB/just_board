@@ -101,6 +101,7 @@ class HomeWidgetSync {
     '#6D4FC2', // 진보라
     '#1F7A6B', // 진청록
     '#1E4FA8', // 진한 청색
+    '#CFE8F7', // 하얀색에 가까운 하늘색 (칩 글자는 어둡게)
   ];
 
   static const _bgKey = 'widget_bg_color';
