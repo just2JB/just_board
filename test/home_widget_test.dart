@@ -51,16 +51,19 @@ void main() {
     expect(data.openNotes, contains(note));
   });
 
-  test('달력 위젯 데이터: 이번 달 1일부터 날마다 일정 수와 디데이', () {
+  test('달력 위젯 데이터: 지난달부터 석 달 뒤까지 날마다 일정 제목', () {
     final cal = HomeWidgetSync.calendar(data, DateTime(2026, 11, 17, 12));
-    expect(cal['start'], DateTime(2026, 11).millisecondsSinceEpoch);
-    final counts = cal['counts'] as List;
-    expect(counts.length, 62);
-    expect(counts[16], data.eventsOn(DateTime(2026, 11, 17)).length);
-    // 12월 1일은 30번째 칸
-    expect(counts[30], data.eventsOn(DateTime(2026, 12, 1)).length);
-    for (final i in cal['ddays'] as List<int>) {
-      expect(data.isDDay(DateTime(2026, 11, 1 + i)), isTrue);
+    expect(cal['start'], DateTime(2026, 10).millisecondsSinceEpoch);
+    final days = cal['days'] as Map<String, dynamic>;
+    // 11월 17일은 10월 1일에서 47일 뒤
+    final day = days['47'] as Map<String, dynamic>;
+    final events = data.eventsOn(DateTime(2026, 11, 17));
+    expect(day['n'], events.length);
+    expect((day['e'] as List).length, events.length.clamp(0, 4));
+    expect((day['e'] as List).first[0], events.first.title);
+    // 일정 없는 날은 빠진다
+    for (final v in days.values) {
+      expect((v as Map)['n'], greaterThan(0));
     }
   });
 }

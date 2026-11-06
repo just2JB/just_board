@@ -2,26 +2,28 @@ package com.just2jb.just_board
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
-import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
 import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import androidx.core.widget.RemoteViewsCompat
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
+import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
-import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
 
 /**
- * 홈 화면 달력 위젯: 이번 달 칸에 그날 일정 수만큼 진한 점 (앱 달력과 같은 규칙).
+ * 홈 화면 달력 위젯: 한 달, 일요일 시작, 칸마다 일정 이름 (구글 캘린더 위젯처럼).
  *
- * 앱(lib/mobile/home_widget_sync.dart)이 이번 달 1일부터 두 달치 일정 개수를 넘긴다.
- * 그릴 때 지금 날짜로 이번 달을 정해서, 앱을 안 열어도 달이 바뀌면 다음 달로 넘어간다.
+ * 앱(lib/mobile/home_widget_sync.dart)이 지난달 1일부터 석 달 뒤까지 날마다 일정 제목을 넘긴다.
+ * ‹ › 는 보는 달을 바꾸고(앱 없이 위젯 안에서), 제목을 누르면 이번 달, + 는 앱의 일정 추가를 연다.
  */
 class MonthWidgetProvider : HomeWidgetProvider() {
 
@@ -33,90 +35,145 @@ class MonthWidgetProvider : HomeWidgetProvider() {
   ) {
     val json = widgetData.getString(DATA_KEY, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
     val alpha = widgetData.getString(ALPHA_KEY, null)?.toIntOrNull() ?: TodayWidgetProvider.DEFAULT_ALPHA
+    val shift = widgetData.getInt(SHIFT_KEY, 0)
     val now = System.currentTimeMillis()
     for (id in appWidgetIds) {
       val views = RemoteViews(context.packageName, R.layout.widget_month)
       views.setInt(R.id.month_bg, "setImageAlpha", alpha.coerceIn(0, 255))
+      views.setOnClickPendingIntent(R.id.month_prev, navIntent(context, -1))
+      views.setOnClickPendingIntent(R.id.month_next, navIntent(context, 1))
+      views.setOnClickPendingIntent(R.id.month_title_box, navIntent(context, 0))
       views.setOnClickPendingIntent(
-          R.id.month_root,
-          HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
+          R.id.month_add,
+          HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("justboard://add")),
       )
-      fill(context, views, id, json?.optJSONObject("cal"), now)
+      // 위젯 세로 크기(dp). 칸 높이와 칸에 넣을 일정 수를 여기에 맞춘다
+      val height =
+          appWidgetManager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+      fill(context, views, id, json?.optJSONObject("cal"), now, shift, if (height > 0) height else 400)
       appWidgetManager.updateAppWidget(id, views)
     }
   }
 
-  private fun fill(context: Context, views: RemoteViews, widgetId: Int, cal: JSONObject?, now: Long) {
-    val today = TodayWidgetProvider.startOfDay(now)
-    val c = Calendar.getInstance().apply { timeInMillis = today }
-    val year = c.get(Calendar.YEAR)
-    val month = c.get(Calendar.MONTH)
-    views.setTextViewText(R.id.month_title, "${year}년 ${month + 1}월")
+  /** ‹ › 와 제목: 보는 달을 바꾸고 바로 다시 그린다 */
+  override fun onReceive(context: Context, intent: Intent) {
+    if (intent.action != ACTION_NAV) return super.onReceive(context, intent)
+    val step = intent.getIntExtra("step", 0)
+    val prefs = HomeWidgetPlugin.getData(context)
+    val shift = if (step == 0) 0 else (prefs.getInt(SHIFT_KEY, 0) + step).coerceIn(MIN_SHIFT, MAX_SHIFT)
+    prefs.edit().putInt(SHIFT_KEY, shift).commit()
+    val manager = AppWidgetManager.getInstance(context)
+    val ids = manager.getAppWidgetIds(ComponentName(context, MonthWidgetProvider::class.java))
+    onUpdate(context, manager, ids, prefs)
+  }
 
-    // 이번 달 1일과 그 주 일요일
+  private fun navIntent(context: Context, step: Int): PendingIntent {
+    val intent =
+        Intent(context, MonthWidgetProvider::class.java).setAction(ACTION_NAV).putExtra("step", step)
+    return PendingIntent.getBroadcast(
+        context,
+        10 + step, // 버튼마다 따로
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+  }
+
+  private fun fill(
+      context: Context,
+      views: RemoteViews,
+      widgetId: Int,
+      cal: JSONObject?,
+      now: Long,
+      shift: Int,
+      heightDp: Int,
+  ) {
+    val today = TodayWidgetProvider.startOfDay(now)
+    // 보는 달 1일
     val first = Calendar.getInstance().apply {
       timeInMillis = today
       set(Calendar.DAY_OF_MONTH, 1)
+      add(Calendar.MONTH, shift)
     }
+    val year = first.get(Calendar.YEAR)
+    views.setTextViewText(R.id.month_title, "${first.get(Calendar.MONTH) + 1}월")
+    views.setTextViewText(R.id.month_sub, if (shift == 0) "${year}년" else "${year}년 · 눌러서 이번 달")
+    views.setTextColor(R.id.month_prev, if (shift > MIN_SHIFT) NAV else NAV_OFF)
+    views.setTextColor(R.id.month_next, if (shift < MAX_SHIFT) NAV else NAV_OFF)
+
     val lead = first.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY // 일요일 시작
     val daysInMonth = first.getActualMaximum(Calendar.DAY_OF_MONTH)
     val weeks = (lead + daysInMonth + 6) / 7
+    val gridStart = TodayWidgetProvider.addDays(first.timeInMillis, -lead)
+
+    // 한 줄(한 주) 높이: 위젯 높이에서 제목 · 요일 줄을 빼고 주 수로 나눈다.
+    // 칸이 내용보다 크거나 작아도 줄이 겹치지 않게 높이를 정해 두고, 일정 칩은 들어가는 만큼만
+    val rowDp = maxOf(MIN_ROW_DP, (heightDp - HEADER_DP) / weeks)
+    val fit = ((rowDp - DAY_NUM_DP) / CHIP_DP).coerceIn(0, CHIPS.size)
 
     val start = cal?.optLong("start") ?: 0L
-    val counts = cal?.optJSONArray("counts") ?: JSONArray()
-    val ddays = mutableSetOf<Int>()
-    cal?.optJSONArray("ddays")?.let { for (i in 0 until it.length()) ddays.add(it.getInt(i)) }
+    val days = cal?.optJSONObject("days")
 
     val items = RemoteViewsCompat.RemoteCollectionItems.Builder().setViewTypeCount(1)
     for (cell in 0 until weeks * 7) {
-      val dayNum = cell - lead + 1
+      val day = TodayWidgetProvider.addDays(gridStart, cell)
+      val c = Calendar.getInstance().apply { timeInMillis = day }
+      val inMonth = c.get(Calendar.MONTH) == first.get(Calendar.MONTH)
+      val isToday = day == today
       val row = RemoteViews(context.packageName, R.layout.widget_month_day)
-      if (dayNum < 1 || dayNum > daysInMonth) {
-        row.setTextViewText(R.id.day_num, "")
-        row.setTextViewText(R.id.day_dot, "")
-        row.setInt(R.id.day_cell, "setBackgroundResource", 0)
-      } else {
-        val day = TodayWidgetProvider.addDays(first.timeInMillis, dayNum - 1)
-        val index = if (start == 0L) -1 else TodayWidgetProvider.daysBetween(start, day)
-        val count = if (index in 0 until counts.length()) counts.optInt(index) else 0
-        val isToday = day == today
-        val isDDay = index in ddays
 
-        row.setTextViewText(R.id.day_num, dayNum.toString())
-        row.setTextColor(
-            R.id.day_num,
+      row.setTextViewText(R.id.day_num, c.get(Calendar.DAY_OF_MONTH).toString())
+      row.setTextColor(
+          R.id.day_num,
+          when {
+            isToday -> TODAY_TEXT
+            !inMonth -> OTHER_MONTH
+            cell % 7 == 0 -> SUNDAY
+            else -> TEXT
+          },
+      )
+      row.setInt(R.id.day_num, "setBackgroundResource", if (isToday) R.drawable.widget_today_cell else 0)
+
+      val entry =
+          if (start == 0L || days == null) null
+          else days.optJSONObject(TodayWidgetProvider.daysBetween(start, day).toString())
+      val chips = entry?.optJSONArray("e")
+      val total = entry?.optInt("n") ?: 0
+      // 다 안 들어가면 아래에 '•••' 자리를 남긴다
+      val shown =
+          if (total <= fit) total
+          else ((rowDp - DAY_NUM_DP - MORE_DP) / CHIP_DP).coerceIn(0, CHIPS.size)
+      for ((i, chipId) in CHIPS.withIndex()) {
+        val chip = if (i < shown) chips?.optJSONArray(i) else null
+        if (chip == null) {
+          row.setViewVisibility(chipId, View.GONE)
+          continue
+        }
+        row.setTextViewText(chipId, chip.optString(0))
+        // 다른 달 날짜는 흐린 칩
+        val timed = chip.optInt(1) == 0
+        row.setInt(
+            chipId,
+            "setBackgroundResource",
             when {
-              day < today -> MUTED // 지난 날은 흐리게
-              cell % 7 == 0 -> SUNDAY
-              else -> TEXT
+              timed && inMonth -> R.drawable.widget_chip_purple
+              timed -> R.drawable.widget_chip_purple_dim
+              inMonth -> R.drawable.widget_chip_teal
+              else -> R.drawable.widget_chip_teal_dim
             },
         )
-        if (isToday) row.setTextViewText(R.id.day_num, bold(dayNum.toString()))
-        row.setInt(R.id.day_cell, "setBackgroundResource", if (isToday) R.drawable.widget_today_cell else 0)
-
-        // 점: 디데이는 크게 보라, 아니면 일정 수만큼 진하게. 없으면 빈칸(높이는 유지)
-        row.setTextViewText(R.id.day_dot, if (isDDay || count > 0) "●" else " ")
-        row.setTextViewTextSize(R.id.day_dot, TypedValue.COMPLEX_UNIT_SP, if (isDDay) 7f else 5f)
-        row.setTextColor(R.id.day_dot, if (isDDay) ACCENT else busyColor(count))
+        row.setTextColor(chipId, if (inMonth) Color.WHITE else OTHER_MONTH)
+        row.setViewVisibility(chipId, View.VISIBLE)
       }
+      row.setViewVisibility(R.id.day_more, if (total > shown) View.VISIBLE else View.GONE)
+      if (Build.VERSION.SDK_INT >= 31) {
+        row.setViewLayoutHeight(R.id.day_cell, rowDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+      }
+
       row.setOnClickFillInIntent(R.id.day_cell, Intent())
       items.addItem(cell.toLong(), row)
     }
     RemoteViewsCompat.setRemoteAdapter(context, views, widgetId, R.id.month_grid, items.build())
     views.setPendingIntentTemplate(R.id.month_grid, openTemplate(context))
-  }
-
-  private fun bold(text: String): CharSequence =
-      android.text.SpannableString(text).apply {
-        setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, text.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-      }
-
-  /** 앱의 busyLevel과 같다: 1개면 0.3, 5개 이상이면 1 */
-  private fun busyColor(count: Int): Int {
-    if (count <= 0) return Color.TRANSPARENT
-    val t = (minOf(count, BUSY_FULL) - 1).toFloat() / (BUSY_FULL - 1)
-    val a = ((0.3f + 0.7f * t) * 255).toInt()
-    return Color.argb(a, 0xF2, 0xF2, 0xF2)
   }
 
   private fun openTemplate(context: Context): PendingIntent {
@@ -130,12 +187,28 @@ class MonthWidgetProvider : HomeWidgetProvider() {
   }
 
   companion object {
+    private const val ACTION_NAV = "com.just2jb.just_board.WIDGET_MONTH_NAV"
     private const val DATA_KEY = "today_widget"
     private const val ALPHA_KEY = "widget_bg_alpha"
-    private const val BUSY_FULL = 5
+    private const val SHIFT_KEY = "month_shift"
+
+    // 앱이 넘기는 범위: 지난달 ~ 석 달 뒤 (home_widget_sync.dart의 calendar)
+    private const val MIN_SHIFT = -1
+    private const val MAX_SHIFT = 3
+
+    // 높이 계산용 (dp): 제목 + 요일 줄 + 위아래 여백, 날짜 숫자 줄, 칩 한 개
+    private const val HEADER_DP = 96
+    private const val DAY_NUM_DP = 28
+    private const val CHIP_DP = 17
+    private const val MORE_DP = 10
+    private const val MIN_ROW_DP = 40
+
+    private val CHIPS = intArrayOf(R.id.chip0, R.id.chip1, R.id.chip2, R.id.chip3)
     private val TEXT = Color.parseColor("#F2F2F2")
-    private val MUTED = Color.parseColor("#5A5A60")
+    private val OTHER_MONTH = Color.parseColor("#6B6B72")
     private val SUNDAY = Color.parseColor("#FF8A80")
-    private val ACCENT = Color.parseColor("#A78BFA")
+    private val TODAY_TEXT = Color.parseColor("#0B0B0C")
+    private val NAV = Color.parseColor("#C8C8CC")
+    private val NAV_OFF = Color.parseColor("#4A4A50")
   }
 }

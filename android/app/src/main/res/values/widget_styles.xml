@@ -3,14 +3,41 @@
     <string name="widget_today_label">오늘 일정 · 할 일</string>
     <string name="widget_today_description">오늘 남은 일정과 안 끝난 할 일</string>
     <string name="widget_month_label">달력</string>
-    <string name="widget_month_description">이번 달 달력, 바쁜 날일수록 진한 점</string>
+    <string name="widget_month_description">한 달 달력, 칸마다 일정 이름</string>
+
+    <style name="WidgetChip">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">1.5dp</item>
+        <item name="android:layout_marginEnd">1.5dp</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:paddingStart">3dp</item>
+        <item name="android:paddingEnd">1dp</item>
+        <item name="android:paddingTop">1dp</item>
+        <item name="android:paddingBottom">1dp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">none</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="WidgetNav">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">#C8C8CC</item>
+        <item name="android:textSize">26sp</item>
+    </style>
 
     <style name="WidgetWeekday">
         <item name="android:layout_width">0dp</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_weight">1</item>
         <item name="android:gravity">center</item>
-        <item name="android:textSize">10sp</item>
+        <item name="android:textSize">12sp</item>
     </style>
 
     <style name="WidgetSection">

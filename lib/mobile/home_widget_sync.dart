@@ -52,6 +52,16 @@ class HomeWidgetSync {
 
   static AppLifecycleListener? _lifecycle;
 
+  /// 위젯을 눌러 앱이 열린 주소: 처음 켜질 때 한 번 + 켜져 있을 때 누를 때마다.
+  /// 안드로이드가 아니면 아무것도 안 온다
+  static Stream<Uri?> launches() async* {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      yield await HomeWidget.initiallyLaunchedFromHomeWidget();
+    } catch (_) {}
+    yield* HomeWidget.widgetClicked;
+  }
+
   /// 위젯에 넘기는 일정 기간 (오늘 포함)
   static const widgetDays = 14;
 
@@ -156,22 +166,29 @@ class HomeWidgetSync {
     };
   }
 
-  /// 달력 위젯용: 이번 달 1일부터 두 달치 날마다 일정 수와 디데이 (1일에서 며칠 뒤인지).
-  /// 두 달치라서 앱을 안 열고 달이 바뀌어도 다음 달 점이 보인다
+  /// 달력 위젯에서 한 칸에 보여 줄 일정 수. 넘치면 '•••'
+  static const calendarChips = 4;
+
+  /// 달력 위젯용: 지난달 1일부터 석 달 뒤 말일까지, 일정이 있는 날만.
+  /// 'days'의 키는 start에서 며칠 뒤인지, 값은 일정 수(n)와 앞의 몇 개 제목(e: [제목, 종류]).
+  /// 종류 0은 시간 있는 일정, 1은 하루 종일, 2는 디데이. 위젯에서 ‹ ›로 이 범위를 넘겨 본다
   @visibleForTesting
   static Map<String, dynamic> calendar(SampleData data, DateTime now) {
-    final first = DateTime(now.year, now.month);
-    final days = [
-      for (var i = 0; i < 62; i++) DateTime(first.year, first.month, 1 + i),
-    ];
-    return {
-      'start': first.millisecondsSinceEpoch,
-      'counts': [for (final d in days) data.eventsOn(d).length],
-      'ddays': [
-        for (final (i, d) in days.indexed)
-          if (data.isDDay(d)) i,
-      ],
-    };
+    final start = DateTime(now.year, now.month - 1);
+    final end = DateTime(now.year, now.month + 4); // 석 달 뒤 달의 다음 달 1일
+    final days = <String, dynamic>{};
+    for (var i = 0; ; i++) {
+      final d = DateTime(start.year, start.month, 1 + i);
+      if (!d.isBefore(end)) break;
+      final chips = [
+        for (final dd in data.ddays)
+          if (SampleData.dateOnly(dd.date) == d) [dd.name, 2],
+        for (final e in data.eventsOn(d)) [e.title, e.allDay ? 1 : 0],
+      ];
+      if (chips.isEmpty) continue;
+      days['$i'] = {'n': chips.length, 'e': chips.take(calendarChips).toList()};
+    }
+    return {'start': start.millisecondsSinceEpoch, 'days': days};
   }
 
   /// 위젯을 다시 그릴 시각: 오늘 일정이 끝나는 때와 자정

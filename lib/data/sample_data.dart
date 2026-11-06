@@ -556,6 +556,21 @@ class SampleData extends ChangeNotifier {
   bool _reconnecting = false;
 
   /// 쌓인 변경을 보내고 최신 내용을 다시 받는다. 구름 아이콘을 눌러도 부른다.
+  /// 새로고침 버튼 · 당겨서 새로고침: 못 보낸 걸 보내고 메모 · 일정을 다시 받는다
+  bool refreshing = false;
+
+  Future<void> refresh() async {
+    if (refreshing) return;
+    refreshing = true;
+    notifyListeners();
+    try {
+      await reconnect();
+    } finally {
+      refreshing = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> reconnect() async {
     if (_reconnecting) return;
     _reconnecting = true;

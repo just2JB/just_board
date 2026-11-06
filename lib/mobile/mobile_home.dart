@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../common/dash_card.dart';
@@ -27,6 +29,27 @@ class MobileHome extends StatefulWidget {
 
 class _MobileHomeState extends State<MobileHome> {
   int _tab = 0;
+  StreamSubscription<Uri?>? _widgetTaps;
+
+  @override
+  void initState() {
+    super.initState();
+    // 달력 위젯의 + 버튼: 앱을 열면서 바로 추가 창을 띄운다
+    _widgetTaps = HomeWidgetSync.launches().listen(_fromWidget);
+  }
+
+  @override
+  void dispose() {
+    _widgetTaps?.cancel();
+    super.dispose();
+  }
+
+  void _fromWidget(Uri? uri) {
+    if (uri?.host != 'add' || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !SampleData.instance.needsLogin) _showAddSheet(context);
+    });
+  }
 
   @override
   Widget build(BuildContext context) => live(_build);
@@ -77,13 +100,19 @@ class _MobileHomeState extends State<MobileHome> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          _TodayTab(onMoreNotes: () => setState(() => _tab = 2)),
-          const _CalendarTab(),
-          const _MemoTab(),
-        ],
+      // 아래로 당기면 새로고침 (메모 · 일정 다시 받기). 위젯도 같이 바뀐다
+      body: RefreshIndicator(
+        color: c.accent,
+        backgroundColor: c.card,
+        onRefresh: data.refresh,
+        child: IndexedStack(
+          index: _tab,
+          children: [
+            _TodayTab(onMoreNotes: () => setState(() => _tab = 2)),
+            const _CalendarTab(),
+            const _MemoTab(),
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: c.accent,
