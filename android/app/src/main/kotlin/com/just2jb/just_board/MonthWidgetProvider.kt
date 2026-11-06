@@ -43,6 +43,7 @@ class MonthWidgetProvider : HomeWidgetProvider() {
       views.setInt(R.id.month_bg, "setImageAlpha", alpha.coerceIn(0, 255))
       views.setInt(R.id.month_bg, "setColorFilter", theme.background)
       theme.tint(views, R.id.month_add)
+      views.setTextColor(R.id.month_add, theme.onAccent)
       views.setOnClickPendingIntent(R.id.month_prev, navIntent(context, -1))
       views.setOnClickPendingIntent(R.id.month_next, navIntent(context, 1))
       views.setOnClickPendingIntent(R.id.month_title_box, navIntent(context, 0))
@@ -167,7 +168,14 @@ class MonthWidgetProvider : HomeWidgetProvider() {
         )
         // 시간 있는 일정 칩은 포인트 색 (흐린 칩은 그림 자체가 반투명이라 그대로 흐리게)
         if (timed) theme.tint(row, chipId)
-        row.setTextColor(chipId, if (inMonth) Color.WHITE else OTHER_CHIP_TEXT)
+        row.setTextColor(
+            chipId,
+            when {
+              !inMonth -> OTHER_CHIP_TEXT
+              timed -> theme.onAccent
+              else -> Color.WHITE
+            },
+        )
         row.setViewVisibility(chipId, View.VISIBLE)
       }
       if (total > shown) {
