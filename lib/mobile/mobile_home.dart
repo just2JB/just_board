@@ -514,34 +514,39 @@ class _WidgetSettingsState extends State<_WidgetSettings> {
     ValueChanged<String> onPick,
   ) {
     final c = context.colors;
+    // 색이 많아도 화면 밖으로 넘치지 않게 줄을 바꾼다
     return Padding(
       padding: const EdgeInsets.only(top: JbSpace.m),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 72,
-            child: Text(label, style: JbText.body.copyWith(color: c.text)),
-          ),
-          for (final hex in colors)
-            Padding(
-              padding: const EdgeInsets.only(right: JbSpace.s),
-              child: GestureDetector(
-                key: ValueKey('widget-color-$hex'),
-                onTap: () => onPick(hex),
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: Color(int.parse('FF${hex.substring(1)}', radix: 16)),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: hex == selected ? c.text : c.divider,
-                      width: hex == selected ? 2 : 1,
+          Text(label, style: JbText.body.copyWith(color: c.text)),
+          const SizedBox(height: JbSpace.s),
+          Wrap(
+            spacing: JbSpace.s,
+            runSpacing: JbSpace.s,
+            children: [
+              for (final hex in colors)
+                GestureDetector(
+                  key: ValueKey('widget-color-$hex'),
+                  onTap: () => onPick(hex),
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: Color(
+                        int.parse('FF${hex.substring(1)}', radix: 16),
+                      ),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: hex == selected ? c.text : c.divider,
+                        width: hex == selected ? 2 : 1,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
+            ],
+          ),
         ],
       ),
     );

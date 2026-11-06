@@ -100,6 +100,7 @@ class HomeWidgetSync {
     '#2B8FC4', // 어두운 하늘색
     '#6D4FC2', // 진보라
     '#1F7A6B', // 진청록
+    '#1E4FA8', // 진한 청색
   ];
 
   static const _bgKey = 'widget_bg_color';
