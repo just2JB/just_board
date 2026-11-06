@@ -36,10 +36,13 @@ class MonthWidgetProvider : HomeWidgetProvider() {
     val json = widgetData.getString(DATA_KEY, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
     val alpha = widgetData.getString(ALPHA_KEY, null)?.toIntOrNull() ?: TodayWidgetProvider.DEFAULT_ALPHA
     val shift = widgetData.getInt(SHIFT_KEY, 0)
+    val theme = WidgetTheme(widgetData)
     val now = System.currentTimeMillis()
     for (id in appWidgetIds) {
       val views = RemoteViews(context.packageName, R.layout.widget_month)
       views.setInt(R.id.month_bg, "setImageAlpha", alpha.coerceIn(0, 255))
+      views.setInt(R.id.month_bg, "setColorFilter", theme.background)
+      theme.tint(views, R.id.month_add)
       views.setOnClickPendingIntent(R.id.month_prev, navIntent(context, -1))
       views.setOnClickPendingIntent(R.id.month_next, navIntent(context, 1))
       views.setOnClickPendingIntent(R.id.month_title_box, navIntent(context, 0))
@@ -51,7 +54,7 @@ class MonthWidgetProvider : HomeWidgetProvider() {
       // 위젯 세로 크기(dp). 삼성 홈은 위젯 전체를 줄여 그리지만 안쪽 dp도 같이 줄어서 이 값 그대로 쓴다
       val height =
           appWidgetManager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-      fill(context, views, id, json?.optJSONObject("cal"), now, shift, if (height > 0) height else 380)
+      fill(context, views, id, json?.optJSONObject("cal"), now, shift, if (height > 0) height else 380, theme)
       appWidgetManager.updateAppWidget(id, views)
     }
   }
@@ -87,6 +90,7 @@ class MonthWidgetProvider : HomeWidgetProvider() {
       now: Long,
       shift: Int,
       heightDp: Int,
+      theme: WidgetTheme,
   ) {
     val today = TodayWidgetProvider.startOfDay(now)
     // 보는 달 1일
@@ -135,6 +139,7 @@ class MonthWidgetProvider : HomeWidgetProvider() {
           },
       )
       row.setInt(R.id.day_num, "setBackgroundResource", if (isToday) R.drawable.widget_today_cell else 0)
+      if (isToday) theme.tint(row, R.id.day_num)
 
       val entry = entryOf(day)
       val chips = entry?.optJSONArray("e")
@@ -160,6 +165,8 @@ class MonthWidgetProvider : HomeWidgetProvider() {
               else -> R.drawable.widget_chip_teal_dim
             },
         )
+        // 시간 있는 일정 칩은 포인트 색 (흐린 칩은 그림 자체가 반투명이라 그대로 흐리게)
+        if (timed) theme.tint(row, chipId)
         row.setTextColor(chipId, if (inMonth) Color.WHITE else OTHER_CHIP_TEXT)
         row.setViewVisibility(chipId, View.VISIBLE)
       }

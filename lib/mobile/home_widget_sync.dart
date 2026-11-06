@@ -82,6 +82,48 @@ class HomeWidgetSync {
     return defaultTransparency;
   }
 
+  /// 위젯 배경색 · 포인트 색 고르기. 어두운 배경만 둔다 (위젯 글자가 밝은색이라)
+  static const backgrounds = [
+    '#151517', // 기본 (앱 카드색)
+    '#000000',
+    '#1E1B2E',
+    '#10202A',
+    '#13241C',
+    '#2A1A1A',
+  ];
+  static const accents = [
+    '#A78BFA', // 기본 (메타몽 퍼플)
+    '#60A5FA',
+    '#34D399',
+    '#F472B6',
+    '#FBBF24',
+    '#F87171',
+  ];
+
+  static const _bgKey = 'widget_bg_color';
+  static const _accentKey = 'widget_accent';
+
+  static Future<(String, String)> colors() async {
+    try {
+      final bg = await HomeWidget.getWidgetData<String>(_bgKey);
+      final accent = await HomeWidget.getWidgetData<String>(_accentKey);
+      return (bg ?? backgrounds.first, accent ?? accents.first);
+    } catch (_) {
+      return (backgrounds.first, accents.first);
+    }
+  }
+
+  static Future<void> setColors({String? background, String? accent}) =>
+      _safe(() async {
+        if (background != null) {
+          await HomeWidget.saveWidgetData<String>(_bgKey, background);
+        }
+        if (accent != null) {
+          await HomeWidget.saveWidgetData<String>(_accentKey, accent);
+        }
+        await _updateAll();
+      });
+
   static Future<void> setTransparency(int percent) => _safe(() async {
     final alpha = ((100 - percent.clamp(0, 100)) * 255 / 100).round();
     await HomeWidget.saveWidgetData<String>(_alphaKey, '$alpha');

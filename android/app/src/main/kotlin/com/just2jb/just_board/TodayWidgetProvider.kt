@@ -37,12 +37,16 @@ import java.util.Calendar
  */
 class TodayWidgetProvider : HomeWidgetProvider() {
 
+  /** 이번에 그릴 때 쓰는 색 (onUpdate에서 정함) */
+  private lateinit var theme: WidgetTheme
+
   override fun onUpdate(
       context: Context,
       appWidgetManager: AppWidgetManager,
       appWidgetIds: IntArray,
       widgetData: SharedPreferences,
   ) {
+    theme = WidgetTheme(widgetData)
     val raw = widgetData.getString("today_widget", null)
     for (id in appWidgetIds) {
       val views = RemoteViews(context.packageName, R.layout.widget_today)
@@ -53,6 +57,9 @@ class TodayWidgetProvider : HomeWidgetProvider() {
       // 배경 불투명도 0~255. 앱에서 정하고, 안 정했으면 살짝 비치게
       val alpha = widgetData.getString(ALPHA_KEY, null)?.toIntOrNull() ?: DEFAULT_ALPHA
       views.setInt(R.id.widget_bg, "setImageAlpha", alpha.coerceIn(0, 255))
+      views.setInt(R.id.widget_bg, "setColorFilter", theme.background)
+      views.setTextColor(R.id.widget_next, theme.accent)
+      views.setTextColor(R.id.todos_add, theme.accent)
       views.setOnClickPendingIntent(R.id.todos_add, quickMemoIntent(context))
       fill(context, views, id, raw, System.currentTimeMillis())
       appWidgetManager.updateAppWidget(id, views)
@@ -215,6 +222,7 @@ class TodayWidgetProvider : HomeWidgetProvider() {
       // 앱과 같은 둥근 네모. 체크하면 보라로 채우고 ✓
       row.setTextViewText(R.id.todo_box, if (done) "✓" else "")
       row.setInt(R.id.todo_box, "setBackgroundResource", if (done) R.drawable.widget_check_on else R.drawable.widget_check_off)
+      theme.tint(row, R.id.todo_box)
       row.setTextViewText(R.id.todo_text, if (done) checked(t.optString("t")) else t.optString("t"))
       // 네모 칸: 체크 (방금 체크한 건 다시 안 눌림), 글자: 그 메모 열기
       val enc = Uri.encode(noteId)
@@ -242,7 +250,7 @@ class TodayWidgetProvider : HomeWidgetProvider() {
 
   private fun accent(prefix: String, rest: String): CharSequence =
       SpannableStringBuilder(prefix + rest).apply {
-        setSpan(ForegroundColorSpan(ACCENT), 0, prefix.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(ForegroundColorSpan(theme.accent), 0, prefix.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       }
 
   private fun header(text: String): CharSequence =
@@ -280,7 +288,6 @@ class TodayWidgetProvider : HomeWidgetProvider() {
     private const val DONE_KEY = "widget_done"
     private const val ALPHA_KEY = "widget_bg_alpha"
     const val DEFAULT_ALPHA = 242 // 95%
-    private val ACCENT = Color.parseColor("#A78BFA")
     private val MUTED = Color.parseColor("#8A8A90")
     private val WEEKDAYS = arrayOf("일", "월", "화", "수", "목", "금", "토")
     private const val CHECK_HOLD_MS = 700L // 체크된 모습을 보여 주는 시간

@@ -488,6 +488,8 @@ class _WidgetSettings extends StatefulWidget {
 
 class _WidgetSettingsState extends State<_WidgetSettings> {
   double? _value;
+  String _bg = HomeWidgetSync.backgrounds.first;
+  String _accent = HomeWidgetSync.accents.first;
 
   @override
   void initState() {
@@ -495,6 +497,54 @@ class _WidgetSettingsState extends State<_WidgetSettings> {
     HomeWidgetSync.transparency().then((v) {
       if (mounted) setState(() => _value = v.toDouble());
     });
+    HomeWidgetSync.colors().then((c) {
+      if (!mounted) return;
+      setState(() {
+        _bg = c.$1;
+        _accent = c.$2;
+      });
+    });
+  }
+
+  /// 색 동그라미 한 줄. 누르면 위젯에 바로 반영된다
+  Widget _swatches(
+    String label,
+    List<String> colors,
+    String selected,
+    ValueChanged<String> onPick,
+  ) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(top: JbSpace.m),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 72,
+            child: Text(label, style: JbText.body.copyWith(color: c.text)),
+          ),
+          for (final hex in colors)
+            Padding(
+              padding: const EdgeInsets.only(right: JbSpace.s),
+              child: GestureDetector(
+                key: ValueKey('widget-color-$hex'),
+                onTap: () => onPick(hex),
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: Color(int.parse('FF${hex.substring(1)}', radix: 16)),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: hex == selected ? c.text : c.divider,
+                      width: hex == selected ? 2 : 1,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -530,6 +580,14 @@ class _WidgetSettingsState extends State<_WidgetSettings> {
           '0%면 불투명, 100%면 배경 없이 글자만 보여',
           style: JbText.caption.copyWith(color: c.textMuted),
         ),
+        _swatches('배경색', HomeWidgetSync.backgrounds, _bg, (hex) {
+          setState(() => _bg = hex);
+          HomeWidgetSync.setColors(background: hex);
+        }),
+        _swatches('포인트 색', HomeWidgetSync.accents, _accent, (hex) {
+          setState(() => _accent = hex);
+          HomeWidgetSync.setColors(accent: hex);
+        }),
       ],
     );
   }
