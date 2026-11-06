@@ -57,7 +57,7 @@ class DashboardPage extends StatelessWidget {
                                       children: [
                                         SizedBox(
                                           width: 300,
-                                          child: _LeftColumn(),
+                                          child: ScheduleColumn(),
                                         ),
                                         SizedBox(width: JbSpace.l),
                                         Expanded(child: _MemoPane()),
@@ -70,7 +70,7 @@ class DashboardPage extends StatelessWidget {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                        _LeftColumn(scroll: false),
+                                        ScheduleColumn(scroll: false),
                                         SizedBox(height: JbSpace.l),
                                         _NotesCard(),
                                       ],
@@ -96,8 +96,8 @@ class DashboardPage extends StatelessWidget {
 }
 
 /// 달력(위) → 일정. 넓은 화면에서는 이 칸만 따로 스크롤한다.
-class _LeftColumn extends StatelessWidget {
-  const _LeftColumn({this.scroll = true});
+class ScheduleColumn extends StatelessWidget {
+  const ScheduleColumn({super.key, this.scroll = true});
 
   final bool scroll;
 
@@ -619,7 +619,7 @@ class _ScheduleCard extends StatelessWidget {
                     style: JbText.body.copyWith(color: c.textMuted),
                   ),
                 for (final e in events)
-                  _EventRow(event: e, isNext: next != null && e.sameAs(next)),
+                  EventRow(event: e, isNext: next != null && e.sameAs(next)),
                 if (data.isViewingToday) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: JbSpace.m),
@@ -634,7 +634,7 @@ class _ScheduleCard extends StatelessWidget {
                   ),
                   const SizedBox(height: JbSpace.xs),
                   for (final e in data.eventsOn(tomorrow).take(3))
-                    _EventRow(event: e, isNext: false, dim: true),
+                    EventRow(event: e, isNext: false, dim: true),
                   if (data.eventsOn(tomorrow).isEmpty)
                     Text(
                       '일정 없음',
@@ -676,8 +676,9 @@ class _NavButton extends StatelessWidget {
 }
 
 /// 일정 한 줄. 수업은 왼쪽 세로줄 + 강의실, 다음 일정은 보라 점.
-class _EventRow extends StatelessWidget {
-  const _EventRow({
+class EventRow extends StatelessWidget {
+  const EventRow({
+    super.key,
     required this.event,
     required this.isNext,
     this.dim = false,
@@ -815,7 +816,7 @@ class _NotesCardState extends State<_NotesCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _NewNoteField(
+          NewNoteField(
             controller: _controller,
             onSubmitted: (text) {
               data.addNote(text);
@@ -828,7 +829,7 @@ class _NotesCardState extends State<_NotesCard> {
             Text('남은 할 일 없음', style: JbText.body.copyWith(color: c.textMuted)),
           // 끝난 메모는 아래 접히는 칸으로 뺀다. 기본은 접힘
           if (data.doneNotes case final done when done.isNotEmpty) ...[
-            _DoneToggle(
+            DoneToggle(
               count: done.length,
               open: _showDone,
               onTap: () => setState(() => _showDone = !_showDone),
@@ -836,7 +837,7 @@ class _NotesCardState extends State<_NotesCard> {
             if (_showDone)
               for (final n in done) _row(data, n),
           ],
-          if (data.lastDeleted case final gone?) _UndoBar(note: gone),
+          if (data.lastDeleted case final gone?) UndoBar(note: gone),
         ],
       ),
     );
@@ -919,7 +920,7 @@ class _MemoPaneState extends State<_MemoPane> {
                       child: Text('남은 할 일 없음', style: muted),
                     ),
                   if (done.isNotEmpty) ...[
-                    _DoneToggle(
+                    DoneToggle(
                       count: done.length,
                       open: _showDone,
                       onTap: () => setState(() => _showDone = !_showDone),
@@ -940,14 +941,14 @@ class _MemoPaneState extends State<_MemoPane> {
                 ],
               ),
             ),
-            if (data.lastDeleted case final gone?) _UndoBar(note: gone),
+            if (data.lastDeleted case final gone?) UndoBar(note: gone),
             const SizedBox(height: JbSpace.s),
             AnimatedPadding(
               duration: motion,
               curve: JbMotion.curve,
               // 안 골랐을 때는 오른쪽 아래 분석 버튼과 겹치지 않게 비운다
               padding: EdgeInsets.only(right: selected == null ? 64 : 0),
-              child: _NewNoteField(
+              child: NewNoteField(
                 controller: _controller,
                 onSubmitted: (text) {
                   final n = data.addNote(text);
@@ -1041,8 +1042,9 @@ class _MemoPaneState extends State<_MemoPane> {
 }
 
 /// 끝난 메모는 아래 접히는 칸으로 뺀다. 기본은 접힘
-class _DoneToggle extends StatelessWidget {
-  const _DoneToggle({
+class DoneToggle extends StatelessWidget {
+  const DoneToggle({
+    super.key,
     required this.count,
     required this.open,
     required this.onTap,
@@ -1081,8 +1083,8 @@ class _DoneToggle extends StatelessWidget {
   }
 }
 
-class _UndoBar extends StatelessWidget {
-  const _UndoBar({required this.note});
+class UndoBar extends StatelessWidget {
+  const UndoBar({super.key, required this.note});
 
   final Note note;
 
@@ -1115,8 +1117,12 @@ class _UndoBar extends StatelessWidget {
   }
 }
 
-class _NewNoteField extends StatelessWidget {
-  const _NewNoteField({required this.controller, required this.onSubmitted});
+class NewNoteField extends StatelessWidget {
+  const NewNoteField({
+    super.key,
+    required this.controller,
+    required this.onSubmitted,
+  });
 
   final TextEditingController controller;
   final ValueChanged<String> onSubmitted;

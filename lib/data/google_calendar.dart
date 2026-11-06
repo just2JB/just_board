@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app/platform.dart';
 import '../common/links.dart';
@@ -11,9 +13,10 @@ import 'remote.dart' show newId;
 
 /// 구글 캘린더 (기본 캘린더 하나). 패키지 없이 REST로 부른다.
 ///
-/// 로그인: 브라우저를 열고, 이 컴퓨터의 임시 주소(127.0.0.1)로 돌아온 코드를
+/// 노트북 로그인: 브라우저를 열고, 이 컴퓨터의 임시 주소(127.0.0.1)로 돌아온 코드를
 /// 토큰으로 바꾼다(PKCE). 다시 로그인하지 않도록 갱신 토큰만
 /// %APPDATA%\just_board\google_token.json 에 저장한다. 연결 끊기를 누르면 지운다.
+/// 폰 로그인은 아래 [_connectPhone].
 class GoogleCalendar {
   static const _clientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
   static const _clientSecret = String.fromEnvironment('GOOGLE_CLIENT_SECRET');
@@ -23,17 +26,25 @@ class GoogleCalendar {
   static const _api =
       'https://www.googleapis.com/calendar/v3/calendars/primary';
 
-  /// 폰 로그인은 3단계에서 따로 붙인다. 지금은 노트북에서만
+  /// 폰(안드로이드)은 구글 로그인 창(google_sign_in)으로 권한만 받는다.
+  /// 앱은 패키지 이름 + 서명 SHA-1로 구글에 등록돼 있어서 키가 필요 없다
+  static bool get _phone => !isDesktop && Platform.isAndroid;
+
   static bool get configured =>
+      _phone ||
       isDesktop &&
-      _clientId.endsWith('.apps.googleusercontent.com') &&
-      _clientSecret.isNotEmpty;
+          _clientId.endsWith('.apps.googleusercontent.com') &&
+          _clientSecret.isNotEmpty;
 
   static String? _refreshToken;
   static String? _accessToken;
   static DateTime _accessExpiry = DateTime(2000);
 
-  static bool get connected => _refreshToken != null;
+  static bool get connected => _phone ? _phoneLinked : _refreshToken != null;
+
+  /// 폰에서 한 번 연결했는지. 토큰은 구글 로그인 쪽이 들고 있다
+  static bool _phoneLinked = false;
+  static const _linkedKey = 'google_calendar_linked';
 
   static File get _tokenFile {
     final base = Platform.environment['APPDATA'] ?? Directory.systemTemp.path;
@@ -43,6 +54,12 @@ class GoogleCalendar {
   /// 저장된 갱신 토큰 읽기 (네트워크 없음)
   static Future<void> init() async {
     if (!configured) return;
+    if (_phone) {
+      await GoogleSignIn.instance.initialize();
+      final prefs = await SharedPreferences.getInstance();
+      _phoneLinked = prefs.getBool(_linkedKey) ?? false;
+      return;
+    }
     try {
       final f = _tokenFile;
       if (await f.exists()) {
@@ -55,6 +72,21 @@ class GoogleCalendar {
   }
 
   static Future<void> disconnect() async {
+    if (_phone) {
+      final token = _accessToken;
+      _phoneLinked = false;
+      _accessToken = null;
+      try {
+        if (token != null) {
+          await GoogleSignIn.instance.authorizationClient
+              .clearAuthorizationToken(accessToken: token);
+        }
+        await GoogleSignIn.instance.disconnect();
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_linkedKey);
+      } catch (_) {}
+      return;
+    }
     _refreshToken = null;
     _accessToken = null;
     try {
@@ -62,8 +94,25 @@ class GoogleCalendar {
     } catch (_) {}
   }
 
+  /// 폰: 계정을 고르고 캘린더 권한을 허용하는 구글 창이 뜬다
+  static Future<void> _connectPhone() async {
+    final authz = await GoogleSignIn.instance.authorizationClient
+        .authorizeScopes(const [_scope]);
+    _setPhoneAccess(authz.accessToken);
+    _phoneLinked = true;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_linkedKey, true);
+  }
+
+  /// 구글은 폰 토큰 수명을 알려 주지 않는다. 보통 1시간이라 조금 일찍 다시 받는다
+  static void _setPhoneAccess(String token) {
+    _accessToken = token;
+    _accessExpiry = DateTime.now().add(const Duration(minutes: 50));
+  }
+
   /// 브라우저로 구글 로그인. 2분 안에 끝내야 한다.
   static Future<void> connect() async {
+    if (_phone) return _connectPhone();
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final redirect = 'http://127.0.0.1:${server.port}';
     final verifier = _randomString(64);
@@ -202,7 +251,7 @@ class GoogleCalendar {
       final res = await req.close().timeout(const Duration(seconds: 15));
       final text = await res.transform(utf8.decoder).join();
       if (res.statusCode >= 400) {
-        if (res.statusCode == 401) _accessToken = null;
+        if (res.statusCode == 401) await _dropAccess(token);
         throw GoogleApiError(res.statusCode, text);
       }
       return text.isEmpty ? {} : jsonDecode(text) as Map<String, dynamic>;
@@ -211,9 +260,30 @@ class GoogleCalendar {
     }
   }
 
+  /// 거절된 토큰은 버린다. 폰에서는 구글 로그인 쪽 저장분도 지워야 새로 받는다
+  static Future<void> _dropAccess(String token) async {
+    _accessToken = null;
+    if (_phone) {
+      await GoogleSignIn.instance.authorizationClient.clearAuthorizationToken(
+        accessToken: token,
+      );
+    }
+  }
+
   static Future<String> _access() async {
     if (_accessToken != null && DateTime.now().isBefore(_accessExpiry)) {
       return _accessToken!;
+    }
+    if (_phone) {
+      // 창 없이 다시 받는다. 권한을 해제했으면 null이라 다시 연결해야 한다
+      final authz = await GoogleSignIn.instance.authorizationClient
+          .authorizationForScopes(const [_scope]);
+      if (authz == null) {
+        await disconnect();
+        throw const _TokenRevoked();
+      }
+      _setPhoneAccess(authz.accessToken);
+      return authz.accessToken;
     }
     final rt = _refreshToken;
     if (rt == null) throw StateError('구글 캘린더 연결 안 됨');

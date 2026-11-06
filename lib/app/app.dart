@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../dashboard/dashboard_page.dart';
+import '../mobile/mobile_home.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
@@ -26,16 +27,23 @@ class JustBoardApp extends StatelessWidget {
   }
 }
 
-/// 폰: 창 모드 없이 대시보드 하나. 폰 전용 화면은 다음 단계에서 바꾼다.
+/// 폰: 창 모드 없이 폰 화면. 폭이 600 넘으면(태블릿, 폴드 펼침) 대시보드
 class _MobileShell extends StatelessWidget {
   const _MobileShell();
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: context.colors.background,
-    child: const SafeArea(
-      child: Material(type: MaterialType.transparency, child: DashboardPage()),
-    ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => box.maxWidth >= 600
+        ? ColoredBox(
+            color: context.colors.background,
+            child: const SafeArea(
+              child: Material(
+                type: MaterialType.transparency,
+                child: DashboardPage(),
+              ),
+            ),
+          )
+        : const MobileHome(),
   );
 }
 
