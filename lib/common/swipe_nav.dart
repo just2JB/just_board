@@ -14,11 +14,16 @@ class SwipeNav extends StatefulWidget {
     required this.onPrev,
     required this.onNext,
     required this.child,
+    this.dragDevices,
   });
 
   final VoidCallback onPrev;
   final VoidCallback onNext;
   final Widget child;
+
+  /// 끌기를 받을 입력 장치. null이면 전부.
+  /// 끌면 창이 움직이는 위젯 창에서는 마우스를 빼서 창 이동과 겹치지 않게 한다
+  final Set<PointerDeviceKind>? dragDevices;
 
   /// 이만큼 끌거나 이 속도로 튕기면 넘어간다
   static const distance = 56.0;
@@ -132,6 +137,7 @@ class _SwipeNavState extends State<SwipeNav>
     onPointerSignal: _onSignal,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
+      supportedDevices: widget.dragDevices,
       // 손가락, 마우스, 트랙패드 두 손가락 밀기가 모두 여기로 온다
       onHorizontalDragStart: _onStart,
       onHorizontalDragUpdate: _onUpdate,

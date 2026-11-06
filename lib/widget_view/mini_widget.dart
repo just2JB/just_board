@@ -23,75 +23,34 @@ class MiniWidget extends StatelessWidget {
     final c = context.colors;
     final data = SampleData.instance;
 
-    final window = WindowModeController.instance;
-
-    return _TransparencyWheel(
-      child: DragToMoveArea(
-        child: GestureDetector(
-          onDoubleTap: window.toggleDashboard,
-          child: ValueListenableBuilder<int>(
-            valueListenable: window.transparency,
-            builder: (context, t, child) {
-              // 배경과 테두리만 옅어지고 글자는 그대로
-              final keep = 1 - t / 100;
-              return AnimatedContainer(
-                duration: JbMotion.of(context, JbMotion.dot),
-                decoration: BoxDecoration(
-                  color: c.card.withValues(alpha: c.card.a * keep),
-                  borderRadius: BorderRadius.circular(JbRadius.card),
-                  border: Border.all(
-                    color: c.divider.withValues(alpha: c.divider.a * keep),
-                  ),
-                ),
-                child: child,
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                JbSpace.l,
-                JbSpace.m,
-                JbSpace.l,
-                JbSpace.m,
-              ),
-              child: ListenableBuilder(
-                listenable: data,
-                // 넘치면 휠로 내려 본다 (마우스로 끌면 창이 움직인다)
-                builder: (context, _) => SingleChildScrollView(
-                  // Ctrl+휠은 투명도에 쓴다
-                  physics: const _NoCtrlScrollPhysics(),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // const면 데이터가 바뀌어도 다시 안 그려진다.
-                      // ignore: prefer_const_constructors
-                      _NextEvent(),
-                      if (mode != ViewMode.widgetS)
-                        ..._laterToday(
-                          context,
-                          data,
-                          mode == ViewMode.widgetL ? 5 : 2,
-                        ),
-                      if (mode != ViewMode.widgetS) ...[
-                        _divider(c),
-                        ..._notes(
-                          context,
-                          data,
-                          mode == ViewMode.widgetL ? 7 : 4,
-                        ),
-                      ],
-                      if (mode == ViewMode.widgetL) ...[
-                        _divider(c),
-                        _QuickMemo(onSubmit: data.addNote),
-                        const SizedBox(height: JbSpace.m),
-                        _ddayLine(context, data),
-                        _divider(c),
-                        _MiniMonth(data: data),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
+    return WidgetSurface(
+      child: ListenableBuilder(
+        listenable: data,
+        // 넘치면 휠로 내려 본다 (마우스로 끌면 창이 움직인다)
+        builder: (context, _) => SingleChildScrollView(
+          // Ctrl+휠은 투명도에 쓴다
+          physics: const NoCtrlScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // const면 데이터가 바뀌어도 다시 안 그려진다.
+              // ignore: prefer_const_constructors
+              _NextEvent(),
+              if (mode != ViewMode.widgetS)
+                ..._laterToday(context, data, mode == ViewMode.widgetL ? 5 : 2),
+              if (mode != ViewMode.widgetS) ...[
+                _divider(c),
+                ..._notes(context, data, mode == ViewMode.widgetL ? 7 : 4),
+              ],
+              if (mode == ViewMode.widgetL) ...[
+                _divider(c),
+                QuickMemo(onSubmit: data.addNote),
+                const SizedBox(height: JbSpace.m),
+                _ddayLine(context, data),
+                _divider(c),
+                _MiniMonth(data: data),
+              ],
+            ],
           ),
         ),
       ),
@@ -180,13 +139,79 @@ class MiniWidget extends StatelessWidget {
   }
 }
 
-/// Ctrl을 누르고 있는 동안은 휠로 목록이 안 굴러가게 한다
-class _NoCtrlScrollPhysics extends ScrollPhysics {
-  const _NoCtrlScrollPhysics({super.parent});
+/// 위젯 창의 바탕: 배경 투명도를 따르는 카드, 끌면 창 이동, 두 번 누르면 대시보드,
+/// Ctrl+휠로 투명도 조절. 할 일 위젯과 달력 위젯이 같이 쓴다
+class WidgetSurface extends StatelessWidget {
+  const WidgetSurface({
+    super.key,
+    required this.child,
+    this.doubleTapToDashboard = true,
+  });
+
+  final Widget child;
+
+  /// 아무 데나 두 번 누르면 대시보드. 누를 곳이 많은 달력은 끈다
+  /// (켜 두면 한 번 누르기가 0.3초 늦고, 빨리 두 번 누르면 대시보드로 넘어간다)
+  final bool doubleTapToDashboard;
 
   @override
-  _NoCtrlScrollPhysics applyTo(ScrollPhysics? ancestor) =>
-      _NoCtrlScrollPhysics(parent: buildParent(ancestor));
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final window = WindowModeController.instance;
+    return _TransparencyWheel(
+      // 끌면 창이 움직인다. window_manager의 DragToMoveArea는 두 번 누르기를
+      // 최대화에 써서 모든 누르기가 늦어지므로 직접 건다. 트랙패드 두 손가락은
+      // 스크롤과 달력 넘기기에 쓰도록 빼 둔다
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        supportedDevices: const {
+          PointerDeviceKind.mouse,
+          PointerDeviceKind.touch,
+          PointerDeviceKind.stylus,
+        },
+        onPanStart: (_) => windowManager.startDragging(),
+        child: GestureDetector(
+          onDoubleTap: doubleTapToDashboard ? window.toggleDashboard : null,
+          child: ValueListenableBuilder<int>(
+            valueListenable: window.transparency,
+            builder: (context, t, child) {
+              // 배경과 테두리만 옅어지고 글자는 그대로
+              final keep = 1 - t / 100;
+              return AnimatedContainer(
+                duration: JbMotion.of(context, JbMotion.dot),
+                decoration: BoxDecoration(
+                  color: c.card.withValues(alpha: c.card.a * keep),
+                  borderRadius: BorderRadius.circular(JbRadius.card),
+                  border: Border.all(
+                    color: c.divider.withValues(alpha: c.divider.a * keep),
+                  ),
+                ),
+                child: child,
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                JbSpace.l,
+                JbSpace.m,
+                JbSpace.l,
+                JbSpace.m,
+              ),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ctrl을 누르고 있는 동안은 휠로 목록이 안 굴러가게 한다
+class NoCtrlScrollPhysics extends ScrollPhysics {
+  const NoCtrlScrollPhysics({super.parent});
+
+  @override
+  NoCtrlScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      NoCtrlScrollPhysics(parent: buildParent(ancestor));
 
   @override
   bool shouldAcceptUserOffset(ScrollMetrics position) =>
@@ -324,16 +349,16 @@ class _NextEvent extends StatelessWidget {
   }
 }
 
-class _QuickMemo extends StatefulWidget {
-  const _QuickMemo({required this.onSubmit});
+class QuickMemo extends StatefulWidget {
+  const QuickMemo({super.key, required this.onSubmit});
 
   final ValueChanged<String> onSubmit;
 
   @override
-  State<_QuickMemo> createState() => _QuickMemoState();
+  State<QuickMemo> createState() => QuickMemoState();
 }
 
-class _QuickMemoState extends State<_QuickMemo> {
+class QuickMemoState extends State<QuickMemo> {
   final _controller = TextEditingController();
 
   @override

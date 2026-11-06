@@ -30,6 +30,7 @@ class AppTray with TrayListener {
           MenuItem(key: 'widgetS', label: '위젯 S (다음 일정)'),
           MenuItem(key: 'widgetM', label: '위젯 M (일정 + 할 일)'),
           MenuItem(key: 'widgetL', label: '위젯 L (전부)'),
+          MenuItem(key: 'widgetCal', label: '달력 위젯 (크게)'),
           MenuItem.submenu(
             label: '위젯 배경 투명도 ($now%)',
             submenu: Menu(
@@ -84,6 +85,8 @@ class AppTray with TrayListener {
         _window.setMode(ViewMode.widgetM);
       case 'widgetL':
         _window.setMode(ViewMode.widgetL);
+      case 'widgetCal':
+        _window.setMode(ViewMode.widgetCal);
       case 'visible':
         _window.toggleVisible();
       case 'quit':

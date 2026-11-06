@@ -8,12 +8,17 @@ enum ViewMode {
   widgetS(Size(220, 76)),
   widgetM(Size(260, 276)),
   widgetL(Size(320, 650)),
+
+  /// 달력 위젯: 왼쪽에 날마다 일정이 보이는 큰 달력, 오른쪽에 고른 날 일정과 메모
+  widgetCal(Size(900, 650)),
   dashboard(Size(1100, 720));
 
   const ViewMode(this.size);
   final Size size;
 
   bool get isWidget => this != ViewMode.dashboard;
+
+  bool get isCalendar => this == ViewMode.widgetCal;
 
   /// 끌어서 바꾼 위젯 크기에 맞는 내용 단계. 높이로 정한다
   static ViewMode tierFor(Size size) => size.height < 140
@@ -25,7 +30,7 @@ enum ViewMode {
 
 /// 위젯 창을 끌어서 바꿀 수 있는 범위
 const widgetMinSize = Size(200, 76);
-const widgetMaxSize = Size(640, 1000);
+const widgetMaxSize = Size(1400, 1000);
 
 class WindowModeController extends ValueNotifier<ViewMode> with WindowListener {
   WindowModeController._() : super(ViewMode.widgetM);

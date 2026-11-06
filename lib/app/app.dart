@@ -7,6 +7,7 @@ import '../mobile/mobile_home.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import '../widget_view/calendar_widget.dart';
 import '../widget_view/mini_widget.dart';
 import 'platform.dart';
 import 'window_mode.dart';
@@ -85,6 +86,8 @@ class _ShellState extends State<_Shell> with WindowListener {
             _window.setMode(ViewMode.widgetM),
         const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
             _window.setMode(ViewMode.widgetL),
+        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
+            _window.setMode(ViewMode.widgetCal),
         const SingleActivator(LogicalKeyboardKey.keyD, control: true):
             _window.toggleDashboard,
         const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
@@ -114,7 +117,9 @@ class _ShellState extends State<_Shell> with WindowListener {
                   key: ValueKey(mode),
                   mode: mode,
                   size: size,
-                  child: mode.isWidget
+                  child: mode.isCalendar
+                      ? const CalendarWidget()
+                      : mode.isWidget
                       ? MiniWidget(mode: ViewMode.tierFor(size))
                       : const DashboardPage(),
                 ),
