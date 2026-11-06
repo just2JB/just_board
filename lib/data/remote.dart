@@ -61,7 +61,21 @@ class Remote {
   /// Supabase를 따로 띄우면 로그인 토큰을 새로 받으면서 앱 쪽 토큰이 무효가 될 수 있어서,
   /// 기기에 저장된 토큰이 아직 살아 있을 때만 쓰고 새로 받지는 않는다.
   /// 못 보내면 false. 그래도 앱을 열 때 다시 반영된다.
-  static Future<bool> markDoneFromWidget(String id) async {
+  static Future<bool> markDoneFromWidget(String id) => _fromWidget(
+    'PATCH',
+    'notes?id=eq.${Uri.encodeQueryComponent(id)}',
+    {'done': true},
+  );
+
+  /// 폰 홈 위젯에서 메모를 넣었을 때. 위와 같이 저장된 토큰이 살아 있을 때만
+  static Future<bool> addNoteFromWidget(String id, String title) =>
+      _fromWidget('POST', 'notes', {'id': id, 'title': title});
+
+  static Future<bool> _fromWidget(
+    String method,
+    String path,
+    Map<String, dynamic> body,
+  ) async {
     if (!configured) return false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload(); // 앱이 그새 토큰을 바꿨을 수 있다
@@ -76,16 +90,15 @@ class Remote {
     if (token == null || expiresAt == null || expiresAt < now + 60) {
       return false;
     }
-    final res = await http.patch(
-      Uri.parse('$url/rest/v1/notes?id=eq.${Uri.encodeQueryComponent(id)}'),
-      headers: {
+    final req = http.Request(method, Uri.parse('$url/rest/v1/$path'))
+      ..headers.addAll({
         'apikey': _key,
         'Authorization': 'Bearer $token',
         'Content-Type': 'application/json',
         'Prefer': 'return=minimal',
-      },
-      body: jsonEncode({'done': true}),
-    );
+      })
+      ..body = jsonEncode(body);
+    final res = await req.send();
     return res.statusCode >= 200 && res.statusCode < 300;
   }
 

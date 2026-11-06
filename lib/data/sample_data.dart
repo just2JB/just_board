@@ -607,10 +607,14 @@ class SampleData extends ChangeNotifier {
   }
 
   /// 새 메모를 맨 위에 넣고 돌려준다. 빈 제목이면 null.
-  Note? addNote(String title) {
+  /// [id]는 폰 위젯에서 미리 정해 넣은 메모일 때만.
+  Note? addNote(String title, {String? id}) {
     final t = title.trim();
     if (t.isEmpty) return null;
-    final n = Note(id: usingRemote ? newId() : 'n${_nextId++}', title: t);
+    final n = Note(
+      id: id ?? (usingRemote ? newId() : 'n${_nextId++}'),
+      title: t,
+    );
     notes.insert(0, n);
     notifyListeners();
     _push(n);

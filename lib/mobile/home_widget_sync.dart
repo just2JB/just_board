@@ -34,6 +34,9 @@ class HomeWidgetSync {
   /// 위젯에서 체크한 할 일 id 목록 (JSON 배열). 위젯(Kotlin)이 쌓고 앱이 비운다
   static const _doneKey = 'widget_done';
 
+  /// 위젯 입력창에서 넣은 새 메모 ([{id, t}]). 위젯(Kotlin)이 쌓고 앱이 비운다
+  static const _newKey = 'widget_new_notes';
+
   static String? _last;
   static Timer? _debounce;
 
@@ -87,6 +90,18 @@ class HomeWidgetSync {
 
   /// 위젯에서 체크한 할 일을 앱 데이터에 반영한다 (서버 · 노트북까지 보내짐)
   static Future<void> applyWidgetChecks() => _safe(() async {
+    // 위젯에서 넣은 메모 먼저 (넣고 바로 체크했을 수도 있어서)
+    final added = await HomeWidget.getWidgetData<String>(_newKey);
+    if (added != null && added != '[]') {
+      await HomeWidget.saveWidgetData<String>(_newKey, '[]');
+      final data = SampleData.instance;
+      for (final m
+          in (jsonDecode(added) as List).cast<Map<String, dynamic>>()) {
+        final id = m['id'] as String;
+        // 뒤에서 이미 서버에 들어갔으면 불러온 목록에 벌써 있다
+        if (data.noteById(id) == null) data.addNote(m['t'] as String, id: id);
+      }
+    }
     final raw = await HomeWidget.getWidgetData<String>(_doneKey);
     if (raw == null || raw == '[]') return;
     await HomeWidget.saveWidgetData<String>(_doneKey, '[]');
@@ -212,11 +227,18 @@ class HomeWidgetSync {
 @pragma('vm:entry-point')
 Future<void> widgetTapped(Uri? uri) async {
   final id = uri?.queryParameters['id'];
-  if (uri?.host != 'done' || id == null) return;
+  if (uri == null || id == null) return;
   try {
-    final sent = await Remote.markDoneFromWidget(id);
-    debugPrint('홈 위젯 체크 $id: ${sent ? '서버에 보냄' : '앱 열 때 보냄'}');
+    final sent = switch (uri.host) {
+      'done' => await Remote.markDoneFromWidget(id),
+      'note' => await Remote.addNoteFromWidget(
+        id,
+        uri.queryParameters['t'] ?? '',
+      ),
+      _ => false,
+    };
+    debugPrint('홈 위젯 ${uri.host} $id: ${sent ? '서버에 보냄' : '앱 열 때 보냄'}');
   } catch (e) {
-    debugPrint('홈 위젯 체크 보내기 실패: $e');
+    debugPrint('홈 위젯 보내기 실패: $e');
   }
 }

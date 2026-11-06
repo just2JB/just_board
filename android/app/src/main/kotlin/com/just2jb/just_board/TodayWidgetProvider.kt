@@ -53,6 +53,7 @@ class TodayWidgetProvider : HomeWidgetProvider() {
       // 배경 불투명도 0~255. 앱에서 정하고, 안 정했으면 살짝 비치게
       val alpha = widgetData.getString(ALPHA_KEY, null)?.toIntOrNull() ?: DEFAULT_ALPHA
       views.setInt(R.id.widget_bg, "setImageAlpha", alpha.coerceIn(0, 255))
+      views.setOnClickPendingIntent(R.id.todos_add, quickMemoIntent(context))
       fill(context, views, id, raw, System.currentTimeMillis())
       appWidgetManager.updateAppWidget(id, views)
     }
@@ -122,6 +123,15 @@ class TodayWidgetProvider : HomeWidgetProvider() {
     val ids = manager.getAppWidgetIds(ComponentName(context, TodayWidgetProvider::class.java))
     onUpdate(context, manager, ids, prefs)
   }
+
+  private fun quickMemoIntent(context: Context): PendingIntent =
+      PendingIntent.getActivity(
+          context,
+          3,
+          Intent(context, QuickMemoActivity::class.java)
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
 
   private fun doneIntent(context: Context, noteId: String): PendingIntent {
     val intent =

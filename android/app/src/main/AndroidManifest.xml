@@ -18,6 +18,11 @@
                  the Android process has started. This theme is visible to the user
                  while the Flutter UI initializes. After that, this theme continues
                  to determine the Window background behind the Flutter UI. -->
+            <!-- 위젯이 justboard://add 같은 주소로 앱을 열 때 Flutter가 화면을 하나 더 쌓지 않게.
+                 주소는 home_widget으로 직접 받는다 (HomeWidgetSync.launches) -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false" />
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
@@ -27,6 +32,13 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- 위젯의 + 로 뜨는 메모 입력창. 앱 화면을 띄우지 않고 최근 앱에도 안 남는다 -->
+        <activity
+            android:name=".QuickMemoActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=".quickmemo"
+            android:theme="@style/QuickMemoTheme" />
         <!-- 홈 화면 위젯: 오늘 일정 · 할 일 (kotlin/.../TodayWidgetProvider.kt) -->
         <receiver
             android:name=".TodayWidgetProvider"
