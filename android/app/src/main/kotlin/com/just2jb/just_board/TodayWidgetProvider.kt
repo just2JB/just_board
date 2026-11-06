@@ -199,30 +199,52 @@ class TodayWidgetProvider : HomeWidgetProvider() {
     views.setPendingIntentTemplate(R.id.events_list, openTemplate(context))
 
     val todos = json.optJSONArray("todos") ?: JSONArray()
-    val tdRows = intArrayOf(R.id.td0, R.id.td1, R.id.td2, R.id.td3)
-    val tdLines = mutableListOf<CharSequence>()
-    for (i in 0 until todos.length()) {
-      val t = todos.getJSONObject(i)
-      tdLines.add(if (t.optBoolean("x")) checked(t.optString("t")) else accent("☐ ", t.optString("t")))
-    }
-    if (tdLines.isEmpty()) tdLines.add(muted("다 했어"))
-    val total = json.optInt("todoCount")
-    rows(views, tdRows, tdLines, total)
-
-    // 할 일 줄을 누르면 체크. "+N개 더"와 빈 줄은 위젯 전체처럼 앱을 연다
-    val overflow = maxOf(total, tdLines.size) > tdRows.size
+    val total = maxOf(json.optInt("todoCount"), todos.length())
     val open = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java)
-    for ((i, row) in tdRows.withIndex()) {
-      val noteId = todos.optJSONObject(i)?.optString("id")
-      val isOverflowRow = overflow && i == tdRows.lastIndex
-      views.setOnClickPendingIntent(
-          row,
-          when {
-            isOverflowRow || noteId.isNullOrEmpty() -> open
-            todos.optJSONObject(i)?.optBoolean("x") == true -> open
-            else -> doneIntent(context, noteId)
-          },
-      )
+    // 칸이 모자라면 마지막 줄은 "+N개 더"
+    val overflow = total > TODO_ROWS.size
+    for ((i, ids) in TODO_ROWS.withIndex()) {
+      val (row, box, text) = ids
+      val t = todos.optJSONObject(i)
+      when {
+        overflow && i == TODO_ROWS.lastIndex -> {
+          views.setViewVisibility(box, View.GONE)
+          views.setTextViewText(text, muted("+${total - TODO_ROWS.size + 1}개 더"))
+          views.setOnClickPendingIntent(text, open)
+        }
+        t == null && i == 0 -> {
+          views.setViewVisibility(box, View.GONE)
+          views.setTextViewText(text, muted("다 했어"))
+          views.setOnClickPendingIntent(text, open)
+        }
+        t == null -> {
+          views.setViewVisibility(row, View.GONE)
+          continue
+        }
+        else -> {
+          val noteId = t.optString("id")
+          val done = t.optBoolean("x")
+          views.setViewVisibility(box, View.VISIBLE)
+          views.setTextViewText(box, if (done) "☑" else "☐")
+          views.setTextViewText(text, if (done) checked(t.optString("t")) else t.optString("t"))
+          // 네모 칸: 체크 (방금 체크한 건 다시 안 눌림)
+          views.setOnClickPendingIntent(
+              box,
+              if (done || noteId.isEmpty()) open else doneIntent(context, noteId),
+          )
+          // 글자: 앱에서 그 메모를 연다
+          views.setOnClickPendingIntent(
+              text,
+              if (noteId.isEmpty()) open
+              else HomeWidgetLaunchIntent.getActivity(
+                  context,
+                  MainActivity::class.java,
+                  Uri.parse("justboard://open?id=" + Uri.encode(noteId)),
+              ),
+          )
+        }
+      }
+      views.setViewVisibility(row, View.VISIBLE)
     }
   }
 
@@ -277,15 +299,12 @@ class TodayWidgetProvider : HomeWidgetProvider() {
     return PendingIntent.getActivity(context, 1, intent, flags)
   }
 
-  /** 방금 체크한 할 일: ☑ + 취소선, 흐리게 */
-  private fun checked(title: String): CharSequence {
-    val text = "☑ $title"
-    return SpannableStringBuilder(text).apply {
-      setSpan(ForegroundColorSpan(ACCENT), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-      setSpan(ForegroundColorSpan(MUTED), 2, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-      setSpan(StrikethroughSpan(), 2, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    }
-  }
+  /** 방금 체크한 할 일 제목: 취소선, 흐리게 (☑는 네모 칸에) */
+  private fun checked(title: String): CharSequence =
+      SpannableStringBuilder(title).apply {
+        setSpan(ForegroundColorSpan(MUTED), 0, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(StrikethroughSpan(), 0, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      }
 
   private fun muted(text: String): CharSequence =
       SpannableStringBuilder(text).apply {
@@ -302,7 +321,15 @@ class TodayWidgetProvider : HomeWidgetProvider() {
     private val MUTED = Color.parseColor("#8A8A90")
     private val WEEKDAYS = arrayOf("일", "월", "화", "수", "목", "금", "토")
     private const val CHECK_HOLD_MS = 700L // 체크된 모습을 보여 주는 시간
-    private const val WIDGET_DAYS = 14 // home_widget_sync.dart의 widgetDays
+    private const val WIDGET_DAYS = 14
+
+    /** 할 일 줄: (줄, 네모 칸, 글자) */
+    private val TODO_ROWS = listOf(
+        Triple(R.id.td0, R.id.td0_box, R.id.td0_text),
+        Triple(R.id.td1, R.id.td1_box, R.id.td1_text),
+        Triple(R.id.td2, R.id.td2_box, R.id.td2_text),
+        Triple(R.id.td3, R.id.td3_box, R.id.td3_text),
+    ) // home_widget_sync.dart의 widgetDays
 
     /** 두 날(각 0시) 사이 일수 */
     fun daysBetween(from: Long, to: Long): Int = Math.round((to - from) / 86_400_000.0).toInt()

@@ -59,4 +59,35 @@
         <item name="android:textSize">13sp</item>
         <item name="android:visibility">gone</item>
     </style>
+
+    <!-- 할 일 한 줄: 네모 칸을 누르면 체크, 글자를 누르면 그 메모가 열린다 -->
+    <style name="WidgetTodoRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="WidgetTodoBox">
+        <item name="android:layout_width">24dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="android:text">☐</item>
+        <item name="android:textColor">#A78BFA</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="WidgetTodoText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">#F2F2F2</item>
+        <item name="android:textSize">13sp</item>
+    </style>
 </resources>

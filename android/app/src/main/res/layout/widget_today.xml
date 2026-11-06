@@ -125,18 +125,54 @@
                     android:textColor="#A78BFA"
                     android:textSize="18sp" />
             </LinearLayout>
-            <TextView
+            <LinearLayout
                 android:id="@+id/td0"
-                style="@style/WidgetRow" />
-            <TextView
+                style="@style/WidgetTodoRow">
+
+                <TextView
+                    android:id="@+id/td0_box"
+                    style="@style/WidgetTodoBox" />
+
+                <TextView
+                    android:id="@+id/td0_text"
+                    style="@style/WidgetTodoText" />
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/td1"
-                style="@style/WidgetRow" />
-            <TextView
+                style="@style/WidgetTodoRow">
+
+                <TextView
+                    android:id="@+id/td1_box"
+                    style="@style/WidgetTodoBox" />
+
+                <TextView
+                    android:id="@+id/td1_text"
+                    style="@style/WidgetTodoText" />
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/td2"
-                style="@style/WidgetRow" />
-            <TextView
+                style="@style/WidgetTodoRow">
+
+                <TextView
+                    android:id="@+id/td2_box"
+                    style="@style/WidgetTodoBox" />
+
+                <TextView
+                    android:id="@+id/td2_text"
+                    style="@style/WidgetTodoText" />
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/td3"
-                style="@style/WidgetRow" />
+                style="@style/WidgetTodoRow">
+
+                <TextView
+                    android:id="@+id/td3_box"
+                    style="@style/WidgetTodoBox" />
+
+                <TextView
+                    android:id="@+id/td3_text"
+                    style="@style/WidgetTodoText" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

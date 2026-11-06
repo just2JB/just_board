@@ -45,10 +45,35 @@ class _MobileHomeState extends State<MobileHome> {
   }
 
   void _fromWidget(Uri? uri) {
+    if (uri?.host == 'open') return _openFromWidget(uri!.queryParameters['id']);
     if (uri?.host != 'add' || !mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !SampleData.instance.needsLogin) _showAddSheet(context);
     });
+  }
+
+  /// 위젯에서 할 일 글자를 눌렀을 때: 그 메모를 연다.
+  /// 앱이 막 켜졌으면 메모를 다 받을 때까지(최대 10초) 기다렸다가 연다
+  void _openFromWidget(String? id) {
+    if (id == null) return;
+    final data = SampleData.instance;
+    void tryOpen() {
+      final note = data.noteById(id);
+      if (note == null || !mounted) return;
+      data.removeListener(tryOpen);
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      openNote(context, note);
+    }
+
+    if (data.noteById(id) != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => tryOpen());
+      return;
+    }
+    data.addListener(tryOpen);
+    Future.delayed(
+      const Duration(seconds: 10),
+      () => data.removeListener(tryOpen),
+    );
   }
 
   @override
