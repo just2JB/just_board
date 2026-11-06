@@ -199,73 +199,34 @@ class TodayWidgetProvider : HomeWidgetProvider() {
     views.setPendingIntentTemplate(R.id.events_list, openTemplate(context))
 
     val todos = json.optJSONArray("todos") ?: JSONArray()
-    val total = maxOf(json.optInt("todoCount"), todos.length())
-    val open = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java)
-    // 칸이 모자라면 마지막 줄은 "+N개 더"
-    val overflow = total > TODO_ROWS.size
-    for ((i, ids) in TODO_ROWS.withIndex()) {
-      val (row, box, text) = ids
-      val t = todos.optJSONObject(i)
-      when {
-        overflow && i == TODO_ROWS.lastIndex -> {
-          views.setViewVisibility(box, View.GONE)
-          views.setTextViewText(text, muted("+${total - TODO_ROWS.size + 1}개 더"))
-          views.setOnClickPendingIntent(text, open)
-        }
-        t == null && i == 0 -> {
-          views.setViewVisibility(box, View.GONE)
-          views.setTextViewText(text, muted("다 했어"))
-          views.setOnClickPendingIntent(text, open)
-        }
-        t == null -> {
-          views.setViewVisibility(row, View.GONE)
-          continue
-        }
-        else -> {
-          val noteId = t.optString("id")
-          val done = t.optBoolean("x")
-          views.setViewVisibility(box, View.VISIBLE)
-          // 앱과 같은 둥근 네모. 체크하면 보라로 채우고 ✓
-          views.setTextViewText(box, if (done) "✓" else "")
-          views.setInt(box, "setBackgroundResource", if (done) R.drawable.widget_check_on else R.drawable.widget_check_off)
-          views.setTextViewText(text, if (done) checked(t.optString("t")) else t.optString("t"))
-          // 네모 칸: 체크 (방금 체크한 건 다시 안 눌림)
-          views.setOnClickPendingIntent(
-              box,
-              if (done || noteId.isEmpty()) open else doneIntent(context, noteId),
-          )
-          // 글자: 앱에서 그 메모를 연다
-          views.setOnClickPendingIntent(
-              text,
-              if (noteId.isEmpty()) open
-              else HomeWidgetLaunchIntent.getActivity(
-                  context,
-                  MainActivity::class.java,
-                  Uri.parse("justboard://open?id=" + Uri.encode(noteId)),
-              ),
-          )
-        }
-      }
-      views.setViewVisibility(row, View.VISIBLE)
+    val todoItems = RemoteViewsCompat.RemoteCollectionItems.Builder().setViewTypeCount(1)
+    if (todos.length() == 0) {
+      val row = RemoteViews(context.packageName, R.layout.widget_todo_item)
+      row.setViewVisibility(R.id.todo_box, View.GONE)
+      row.setTextViewText(R.id.todo_text, muted("다 했어"))
+      row.setOnClickFillInIntent(R.id.todo_text, Intent())
+      todoItems.addItem(0, row)
     }
-  }
-
-  /** 줄이 칸보다 많으면 마지막 칸을 "+N개 더"로 */
-  private fun rows(views: RemoteViews, ids: IntArray, lines: List<CharSequence>, total: Int) {
-    val count = maxOf(total, lines.size)
-    for ((i, id) in ids.withIndex()) {
-      val text: CharSequence? =
-          when {
-            i == ids.lastIndex && count > ids.size -> muted("+${count - ids.size + 1}개 더")
-            else -> lines.getOrNull(i)
-          }
-      if (text == null) {
-        views.setViewVisibility(id, View.GONE)
-      } else {
-        views.setTextViewText(id, text)
-        views.setViewVisibility(id, View.VISIBLE)
-      }
+    for (i in 0 until todos.length()) {
+      val t = todos.getJSONObject(i)
+      val noteId = t.optString("id")
+      val done = t.optBoolean("x")
+      val row = RemoteViews(context.packageName, R.layout.widget_todo_item)
+      // 앱과 같은 둥근 네모. 체크하면 보라로 채우고 ✓
+      row.setTextViewText(R.id.todo_box, if (done) "✓" else "")
+      row.setInt(R.id.todo_box, "setBackgroundResource", if (done) R.drawable.widget_check_on else R.drawable.widget_check_off)
+      row.setTextViewText(R.id.todo_text, if (done) checked(t.optString("t")) else t.optString("t"))
+      // 네모 칸: 체크 (방금 체크한 건 다시 안 눌림), 글자: 그 메모 열기
+      val enc = Uri.encode(noteId)
+      row.setOnClickFillInIntent(
+          R.id.todo_box,
+          Intent().setData(Uri.parse(if (done || noteId.isEmpty()) "justboard://open?id=$enc" else "justboard://done?id=$enc")),
+      )
+      row.setOnClickFillInIntent(R.id.todo_text, Intent().setData(Uri.parse("justboard://open?id=$enc")))
+      todoItems.addItem(i.toLong() + 1, row)
     }
+    RemoteViewsCompat.setRemoteAdapter(context, views, widgetId, R.id.todos_list, todoItems.build())
+    views.setPendingIntentTemplate(R.id.todos_list, WidgetActionActivity.template(context))
   }
 
   private fun message(views: RemoteViews, text: String) {
@@ -314,7 +275,7 @@ class TodayWidgetProvider : HomeWidgetProvider() {
       }
 
   companion object {
-    private const val ACTION_DONE = "com.just2jb.just_board.WIDGET_TODO_DONE"
+    const val ACTION_DONE = "com.just2jb.just_board.WIDGET_TODO_DONE"
     private const val DATA_KEY = "today_widget"
     private const val DONE_KEY = "widget_done"
     private const val ALPHA_KEY = "widget_bg_alpha"
@@ -325,13 +286,7 @@ class TodayWidgetProvider : HomeWidgetProvider() {
     private const val CHECK_HOLD_MS = 700L // 체크된 모습을 보여 주는 시간
     private const val WIDGET_DAYS = 14
 
-    /** 할 일 줄: (줄, 네모 칸, 글자) */
-    private val TODO_ROWS = listOf(
-        Triple(R.id.td0, R.id.td0_box, R.id.td0_text),
-        Triple(R.id.td1, R.id.td1_box, R.id.td1_text),
-        Triple(R.id.td2, R.id.td2_box, R.id.td2_text),
-        Triple(R.id.td3, R.id.td3_box, R.id.td3_text),
-    ) // home_widget_sync.dart의 widgetDays
+// home_widget_sync.dart의 widgetDays
 
     /** 두 날(각 0시) 사이 일수 */
     fun daysBetween(from: Long, to: Long): Int = Math.round((to - from) / 86_400_000.0).toInt()

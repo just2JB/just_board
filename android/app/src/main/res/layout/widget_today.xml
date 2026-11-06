@@ -125,54 +125,14 @@
                     android:textColor="#A78BFA"
                     android:textSize="18sp" />
             </LinearLayout>
-            <LinearLayout
-                android:id="@+id/td0"
-                style="@style/WidgetTodoRow">
-
-                <TextView
-                    android:id="@+id/td0_box"
-                    style="@style/WidgetTodoBox" />
-
-                <TextView
-                    android:id="@+id/td0_text"
-                    style="@style/WidgetTodoText" />
-            </LinearLayout>
-            <LinearLayout
-                android:id="@+id/td1"
-                style="@style/WidgetTodoRow">
-
-                <TextView
-                    android:id="@+id/td1_box"
-                    style="@style/WidgetTodoBox" />
-
-                <TextView
-                    android:id="@+id/td1_text"
-                    style="@style/WidgetTodoText" />
-            </LinearLayout>
-            <LinearLayout
-                android:id="@+id/td2"
-                style="@style/WidgetTodoRow">
-
-                <TextView
-                    android:id="@+id/td2_box"
-                    style="@style/WidgetTodoBox" />
-
-                <TextView
-                    android:id="@+id/td2_text"
-                    style="@style/WidgetTodoText" />
-            </LinearLayout>
-            <LinearLayout
-                android:id="@+id/td3"
-                style="@style/WidgetTodoRow">
-
-                <TextView
-                    android:id="@+id/td3_box"
-                    style="@style/WidgetTodoBox" />
-
-                <TextView
-                    android:id="@+id/td3_text"
-                    style="@style/WidgetTodoText" />
-            </LinearLayout>
+            <!-- 안 끝난 할 일 전부. 스크롤된다. 줄은 TodayWidgetProvider가 넣는다 -->
+            <ListView
+                android:id="@+id/todos_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:divider="@null"
+                android:dividerHeight="0dp"
+                android:scrollbars="none" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

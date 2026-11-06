@@ -32,6 +32,14 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- 위젯 할 일 목록 줄 클릭을 받아 체크하거나 앱을 여는 보이지 않는 화면 -->
+        <activity
+            android:name=".WidgetActionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=".widgetaction"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- 위젯의 + 로 뜨는 메모 입력창. 앱 화면을 띄우지 않고 최근 앱에도 안 남는다 -->
         <activity
             android:name=".QuickMemoActivity"

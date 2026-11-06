@@ -160,7 +160,7 @@ class MonthWidgetProvider : HomeWidgetProvider() {
               else -> R.drawable.widget_chip_teal_dim
             },
         )
-        row.setTextColor(chipId, if (inMonth) Color.WHITE else OTHER_MONTH)
+        row.setTextColor(chipId, if (inMonth) Color.WHITE else OTHER_CHIP_TEXT)
         row.setViewVisibility(chipId, View.VISIBLE)
       }
       if (total > shown) {
@@ -213,6 +213,7 @@ class MonthWidgetProvider : HomeWidgetProvider() {
     )
     private val TEXT = Color.parseColor("#F2F2F2")
     private val OTHER_MONTH = Color.parseColor("#6B6B72")
+    private val OTHER_CHIP_TEXT = Color.argb(170, 255, 255, 255) // 흐린 칩 위에서도 읽히게
     private val SUNDAY = Color.parseColor("#FF8A80")
     private val TODAY_TEXT = Color.parseColor("#0B0B0C")
     private val NAV = Color.parseColor("#C8C8CC")

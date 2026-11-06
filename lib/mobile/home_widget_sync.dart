@@ -172,8 +172,8 @@ class HomeWidgetSync {
             {...event(e), 'o': o},
       ],
       'todos': [
-        // 위젯에 4줄이 보이고, 체크해서 빠지면 다음 것이 올라온다
-        for (final n in open.take(10))
+        // 위젯에서 스크롤해서 다 본다
+        for (final n in open.take(50))
           {'id': n.id, 't': n.title, if (n.pinned) 'p': true},
       ],
       'todoCount': open.length,
