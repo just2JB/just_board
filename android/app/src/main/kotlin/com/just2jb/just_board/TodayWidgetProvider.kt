@@ -225,7 +225,9 @@ class TodayWidgetProvider : HomeWidgetProvider() {
           val noteId = t.optString("id")
           val done = t.optBoolean("x")
           views.setViewVisibility(box, View.VISIBLE)
-          views.setTextViewText(box, if (done) "☑" else "☐")
+          // 앱과 같은 둥근 네모. 체크하면 보라로 채우고 ✓
+          views.setTextViewText(box, if (done) "✓" else "")
+          views.setInt(box, "setBackgroundResource", if (done) R.drawable.widget_check_on else R.drawable.widget_check_off)
           views.setTextViewText(text, if (done) checked(t.optString("t")) else t.optString("t"))
           // 네모 칸: 체크 (방금 체크한 건 다시 안 눌림)
           views.setOnClickPendingIntent(
