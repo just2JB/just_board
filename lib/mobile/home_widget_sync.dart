@@ -99,6 +99,7 @@ class HomeWidgetSync {
     '#FBBF24',
     '#F87171',
     '#F2F2F2', // 흰색: 칩 글자는 위젯이 알아서 어둡게
+    '#2B8FC4', // 어두운 하늘색
   ];
 
   static const _bgKey = 'widget_bg_color';
