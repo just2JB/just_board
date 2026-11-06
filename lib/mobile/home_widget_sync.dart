@@ -95,11 +95,11 @@ class HomeWidgetSync {
     '#A78BFA', // 기본 (메타몽 퍼플)
     '#60A5FA',
     '#34D399',
-    '#F472B6',
-    '#FBBF24',
     '#F87171',
     '#F2F2F2', // 흰색: 칩 글자는 위젯이 알아서 어둡게
     '#2B8FC4', // 어두운 하늘색
+    '#6D4FC2', // 진보라
+    '#1F7A6B', // 진청록
   ];
 
   static const _bgKey = 'widget_bg_color';
