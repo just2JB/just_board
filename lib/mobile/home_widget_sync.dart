@@ -43,6 +43,9 @@ class HomeWidgetSync {
 
   static AppLifecycleListener? _lifecycle;
 
+  /// 위젯에 넘기는 일정 기간 (오늘 포함)
+  static const widgetDays = 14;
+
   static const _alphaKey = 'widget_bg_alpha';
 
   /// 위젯 배경 투명도 0(불투명) ~ 100(완전 투명). 처음엔 5
@@ -111,7 +114,7 @@ class HomeWidgetSync {
   @visibleForTesting
   static Map<String, dynamic> snapshot(SampleData data, DateTime now) {
     final today = SampleData.dateOnly(now);
-    final tomorrow = DateTime(today.year, today.month, today.day + 1);
+    final open = data.sortedNotes.where((n) => !n.done).toList();
     Map<String, dynamic> event(CalendarEvent e) => {
       's': e.start.millisecondsSinceEpoch,
       'e': e.end.millisecondsSinceEpoch,
@@ -123,16 +126,19 @@ class HomeWidgetSync {
       'login': data.needsLogin,
       'day': today.millisecondsSinceEpoch,
       'events': [
-        for (final e in data.eventsOn(today)) event(e),
-        // 오늘 일정이 다 끝나면 위젯이 내일 첫 일정을 미리 보여 준다
-        for (final e in data.eventsOn(tomorrow)) {...event(e), 'n': true},
+        // 오늘부터 2주. 'o'는 오늘에서 며칠 뒤인지. 위젯에서 스크롤해서 본다
+        for (var o = 0; o < widgetDays; o++)
+          for (final e in data.eventsOn(
+            DateTime(today.year, today.month, today.day + o),
+          ))
+            {...event(e), 'o': o},
       ],
       'todos': [
         // 위젯에 4줄이 보이고, 체크해서 빠지면 다음 것이 올라온다
-        for (final n in data.openNotes.take(10))
+        for (final n in open.take(10))
           {'id': n.id, 't': n.title, if (n.pinned) 'p': true},
       ],
-      'todoCount': data.openNotes.length,
+      'todoCount': open.length,
     };
   }
 

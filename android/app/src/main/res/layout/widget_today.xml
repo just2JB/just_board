@@ -76,18 +76,15 @@
                 android:id="@+id/events_title"
                 style="@style/WidgetSection"
                 android:text="일정" />
-            <TextView
-                android:id="@+id/ev0"
-                style="@style/WidgetRow" />
-            <TextView
-                android:id="@+id/ev1"
-                style="@style/WidgetRow" />
-            <TextView
-                android:id="@+id/ev2"
-                style="@style/WidgetRow" />
-            <TextView
-                android:id="@+id/ev3"
-                style="@style/WidgetRow" />
+
+            <!-- 오늘 남은 일정 + 2주 뒤까지. 줄은 TodayWidgetProvider가 넣는다 -->
+            <ListView
+                android:id="@+id/events_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:divider="@null"
+                android:dividerHeight="0dp"
+                android:scrollbars="none" />
         </LinearLayout>
 
         <!-- 위젯에서는 그냥 View를 못 써서 FrameLayout으로 세로줄 -->

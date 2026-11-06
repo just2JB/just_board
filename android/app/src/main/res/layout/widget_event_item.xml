@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 위젯 일정 목록의 한 줄 (일정, 또는 '내일 · 11.8 일' 같은 날짜 머리글) -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/event_item"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:maxLines="1"
+    android:paddingTop="2dp"
+    android:textColor="#F2F2F2"
+    android:textSize="13sp" />
