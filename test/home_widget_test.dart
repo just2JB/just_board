@@ -50,4 +50,17 @@ void main() {
     data.toggle(note); // 되돌려 놓기
     expect(data.openNotes, contains(note));
   });
+
+  test('달력 위젯 데이터: 이번 달 1일부터 날마다 일정 수와 디데이', () {
+    final cal = HomeWidgetSync.calendar(data, DateTime(2026, 11, 17, 12));
+    expect(cal['start'], DateTime(2026, 11).millisecondsSinceEpoch);
+    final counts = cal['counts'] as List;
+    expect(counts.length, 62);
+    expect(counts[16], data.eventsOn(DateTime(2026, 11, 17)).length);
+    // 12월 1일은 30번째 칸
+    expect(counts[30], data.eventsOn(DateTime(2026, 12, 1)).length);
+    for (final i in cal['ddays'] as List<int>) {
+      expect(data.isDDay(DateTime(2026, 11, 1 + i)), isTrue);
+    }
+  });
 }

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 홈 화면 달력 위젯: 이번 달, 일요일 시작. 칸은 MonthWidgetProvider가 채운다 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/month_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/month_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_bg" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/month_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginBottom="6dp"
+            android:text="이번 달"
+            android:textColor="#F2F2F2"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <TextView style="@style/WidgetWeekday" android:text="일" android:textColor="#FF8A80" />
+            <TextView style="@style/WidgetWeekday" android:text="월" android:textColor="#8A8A90" />
+            <TextView style="@style/WidgetWeekday" android:text="화" android:textColor="#8A8A90" />
+            <TextView style="@style/WidgetWeekday" android:text="수" android:textColor="#8A8A90" />
+            <TextView style="@style/WidgetWeekday" android:text="목" android:textColor="#8A8A90" />
+            <TextView style="@style/WidgetWeekday" android:text="금" android:textColor="#8A8A90" />
+            <TextView style="@style/WidgetWeekday" android:text="토" android:textColor="#8A8A90" />
+        </LinearLayout>
+
+        <GridView
+            android:id="@+id/month_grid"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginTop="2dp"
+            android:numColumns="7"
+            android:scrollbars="none"
+            android:stretchMode="columnWidth" />
+    </LinearLayout>
+</FrameLayout>

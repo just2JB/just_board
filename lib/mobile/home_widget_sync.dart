@@ -20,6 +20,15 @@ class HomeWidgetSync {
   HomeWidgetSync._();
 
   static const _provider = 'com.just2jb.just_board.TodayWidgetProvider';
+
+  /// 따로 올리는 달력 위젯. 같은 데이터('cal' 부분)를 쓴다
+  static const _monthProvider = 'com.just2jb.just_board.MonthWidgetProvider';
+
+  static Future<void> _updateAll() async {
+    await HomeWidget.updateWidget(qualifiedAndroidName: _provider);
+    await HomeWidget.updateWidget(qualifiedAndroidName: _monthProvider);
+  }
+
   static const _key = 'today_widget';
 
   /// 위젯에서 체크한 할 일 id 목록 (JSON 배열). 위젯(Kotlin)이 쌓고 앱이 비운다
@@ -63,7 +72,7 @@ class HomeWidgetSync {
   static Future<void> setTransparency(int percent) => _safe(() async {
     final alpha = ((100 - percent.clamp(0, 100)) * 255 / 100).round();
     await HomeWidget.saveWidgetData<String>(_alphaKey, '$alpha');
-    await HomeWidget.updateWidget(qualifiedAndroidName: _provider);
+    await _updateAll();
   });
 
   /// 위젯에서 체크한 할 일을 앱 데이터에 반영한다 (서버 · 노트북까지 보내짐)
@@ -99,7 +108,11 @@ class HomeWidgetSync {
     _last = json;
     try {
       await HomeWidget.saveWidgetData<String>(_key, json);
-      await HomeWidget.updateWidget(qualifiedAndroidName: _provider);
+      await _updateAll();
+      // 달력은 자정에 오늘 칸만 옮기면 된다
+      await HomeWidget.scheduleWidgetUpdates([
+        refreshTimes(data, DateTime.now()).last,
+      ], qualifiedAndroidName: _monthProvider);
       await HomeWidget.scheduleWidgetUpdates(
         refreshTimes(data, DateTime.now()),
         qualifiedAndroidName: _provider,
@@ -139,6 +152,25 @@ class HomeWidgetSync {
           {'id': n.id, 't': n.title, if (n.pinned) 'p': true},
       ],
       'todoCount': open.length,
+      'cal': calendar(data, now),
+    };
+  }
+
+  /// 달력 위젯용: 이번 달 1일부터 두 달치 날마다 일정 수와 디데이 (1일에서 며칠 뒤인지).
+  /// 두 달치라서 앱을 안 열고 달이 바뀌어도 다음 달 점이 보인다
+  @visibleForTesting
+  static Map<String, dynamic> calendar(SampleData data, DateTime now) {
+    final first = DateTime(now.year, now.month);
+    final days = [
+      for (var i = 0; i < 62; i++) DateTime(first.year, first.month, 1 + i),
+    ];
+    return {
+      'start': first.millisecondsSinceEpoch,
+      'counts': [for (final d in days) data.eventsOn(d).length],
+      'ddays': [
+        for (final (i, d) in days.indexed)
+          if (data.isDDay(d)) i,
+      ],
     };
   }
 
