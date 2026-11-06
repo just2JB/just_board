@@ -1,16 +1,23 @@
 package com.just2jb.just_board
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
+import android.net.Uri
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.view.View
 import android.widget.RemoteViews
+import es.antonborri.home_widget.HomeWidgetBackgroundWorker
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
+import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
+import io.flutter.FlutterInjector
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -37,12 +44,67 @@ class TodayWidgetProvider : HomeWidgetProvider() {
           R.id.widget_root,
           HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
       )
-      fill(views, raw, System.currentTimeMillis())
+      fill(context, views, raw, System.currentTimeMillis())
       appWidgetManager.updateAppWidget(id, views)
     }
   }
 
-  private fun fill(views: RemoteViews, raw: String?, now: Long) {
+  /**
+   * 할 일 줄을 누르면: 위젯에서 바로 빼고(앱을 기다리지 않음) 체크 목록에 쌓은 다음,
+   * 앱의 Dart 코드(widgetTapped)를 뒤에서 깨워 서버에 보내게 한다.
+   */
+  override fun onReceive(context: Context, intent: Intent) {
+    if (intent.action != ACTION_DONE) return super.onReceive(context, intent)
+    val uri = intent.data ?: return
+    val noteId = uri.getQueryParameter("id") ?: return
+    val prefs = HomeWidgetPlugin.getData(context)
+
+    val done = runCatching { JSONArray(prefs.getString(DONE_KEY, "[]")) }.getOrElse { JSONArray() }
+    done.put(noteId)
+    val editor = prefs.edit().putString(DONE_KEY, done.toString())
+    prefs.getString(DATA_KEY, null)?.let { raw ->
+      runCatching { JSONObject(raw) }.getOrNull()?.let { json ->
+        val todos = json.optJSONArray("todos") ?: JSONArray()
+        val left = JSONArray()
+        var removed = false
+        for (i in 0 until todos.length()) {
+          val t = todos.getJSONObject(i)
+          if (t.optString("id") == noteId) removed = true else left.put(t)
+        }
+        json.put("todos", left)
+        if (removed) json.put("todoCount", maxOf(0, json.optInt("todoCount") - 1))
+        editor.putString(DATA_KEY, json.toString())
+      }
+    }
+    editor.commit()
+
+    val manager = AppWidgetManager.getInstance(context)
+    val ids = manager.getAppWidgetIds(ComponentName(context, TodayWidgetProvider::class.java))
+    onUpdate(context, manager, ids, prefs)
+
+    // 서버에 보내기는 Dart 쪽에서. 앱을 한 번도 안 열었으면 콜백이 없어서 그냥 넘어간다
+    runCatching {
+      val loader = FlutterInjector.instance().flutterLoader()
+      loader.startInitialization(context)
+      loader.ensureInitializationComplete(context, null)
+      HomeWidgetBackgroundWorker.enqueueWork(context, Intent().setData(uri))
+    }
+  }
+
+  private fun doneIntent(context: Context, noteId: String): PendingIntent {
+    val intent =
+        Intent(context, TodayWidgetProvider::class.java)
+            .setAction(ACTION_DONE)
+            .setData(Uri.parse("justboard://done?id=" + Uri.encode(noteId)))
+    return PendingIntent.getBroadcast(
+        context,
+        0,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+  }
+
+  private fun fill(context: Context, views: RemoteViews, raw: String?, now: Long) {
     val today = startOfDay(now)
     views.setTextViewText(R.id.widget_date, koreanDate(now))
     views.setTextViewText(R.id.widget_next, "")
@@ -87,13 +149,27 @@ class TodayWidgetProvider : HomeWidgetProvider() {
     rows(views, evRows, evLines, left.size)
 
     val todos = json.optJSONArray("todos") ?: JSONArray()
+    val tdRows = intArrayOf(R.id.td0, R.id.td1, R.id.td2, R.id.td3)
     val tdLines = mutableListOf<CharSequence>()
     for (i in 0 until todos.length()) {
       val t = todos.getJSONObject(i)
-      tdLines.add(accent(if (t.optBoolean("p")) "★ " else "· ", t.optString("t")))
+      tdLines.add(accent("☐ ", t.optString("t")))
     }
     if (tdLines.isEmpty()) tdLines.add(muted("다 했어"))
-    rows(views, intArrayOf(R.id.td0, R.id.td1, R.id.td2, R.id.td3), tdLines, json.optInt("todoCount"))
+    val total = json.optInt("todoCount")
+    rows(views, tdRows, tdLines, total)
+
+    // 할 일 줄을 누르면 체크. "+N개 더"와 빈 줄은 위젯 전체처럼 앱을 연다
+    val overflow = maxOf(total, tdLines.size) > tdRows.size
+    val open = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java)
+    for ((i, row) in tdRows.withIndex()) {
+      val noteId = todos.optJSONObject(i)?.optString("id")
+      val isOverflowRow = overflow && i == tdRows.lastIndex
+      views.setOnClickPendingIntent(
+          row,
+          if (noteId.isNullOrEmpty() || isOverflowRow) open else doneIntent(context, noteId),
+      )
+    }
   }
 
   /** 줄이 칸보다 많으면 마지막 칸을 "+N개 더"로 */
@@ -148,6 +224,9 @@ class TodayWidgetProvider : HomeWidgetProvider() {
       }
 
   companion object {
+    private const val ACTION_DONE = "com.just2jb.just_board.WIDGET_TODO_DONE"
+    private const val DATA_KEY = "today_widget"
+    private const val DONE_KEY = "widget_done"
     private val ACCENT = Color.parseColor("#A78BFA")
     private val MUTED = Color.parseColor("#8A8A90")
     private val WEEKDAYS = arrayOf("일", "월", "화", "수", "목", "금", "토")

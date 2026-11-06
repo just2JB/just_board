@@ -32,7 +32,7 @@ Future<void> main() async {
   await Remote.init();
   SampleData.instance.startClock();
   runApp(const JustBoardApp());
-  unawaited(SampleData.instance.start());
-  // 폰 홈 화면 위젯에 오늘 일정 · 할 일을 넘긴다 (안드로이드만)
-  HomeWidgetSync.start();
+  // 폰 홈 화면 위젯에 오늘 일정 · 할 일을 넘긴다 (안드로이드만).
+  // 데이터를 다 받은 다음에 켜야 위젯에서 체크한 할 일을 찾을 수 있다
+  unawaited(SampleData.instance.start().whenComplete(HomeWidgetSync.start));
 }

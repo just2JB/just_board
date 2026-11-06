@@ -3,9 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../data/models.dart';
+import '../data/remote.dart';
 import '../data/sample_data.dart';
 
 /// 안드로이드 홈 화면 위젯(오늘 일정 · 할 일)에 데이터를 넘긴다.
@@ -20,6 +22,9 @@ class HomeWidgetSync {
   static const _provider = 'com.just2jb.just_board.TodayWidgetProvider';
   static const _key = 'today_widget';
 
+  /// 위젯에서 체크한 할 일 id 목록 (JSON 배열). 위젯(Kotlin)이 쌓고 앱이 비운다
+  static const _doneKey = 'widget_done';
+
   static String? _last;
   static Timer? _debounce;
 
@@ -28,6 +33,32 @@ class HomeWidgetSync {
     if (kIsWeb || !Platform.isAndroid) return;
     SampleData.instance.addListener(_changed);
     _changed();
+    unawaited(_safe(() => HomeWidget.registerInteractivityCallback(widgetTapped)));
+    unawaited(applyWidgetChecks());
+    // 앱이 뒤에 있다가 돌아올 때도 위젯에서 체크한 걸 반영한다
+    _lifecycle ??= AppLifecycleListener(onResume: applyWidgetChecks);
+  }
+
+  static AppLifecycleListener? _lifecycle;
+
+  /// 위젯에서 체크한 할 일을 앱 데이터에 반영한다 (서버 · 노트북까지 보내짐)
+  static Future<void> applyWidgetChecks() => _safe(() async {
+    final raw = await HomeWidget.getWidgetData<String>(_doneKey);
+    if (raw == null || raw == '[]') return;
+    await HomeWidget.saveWidgetData<String>(_doneKey, '[]');
+    final data = SampleData.instance;
+    for (final id in (jsonDecode(raw) as List).cast<String>()) {
+      final note = data.noteById(id);
+      if (note != null && !note.done) data.toggle(note);
+    }
+  });
+
+  static Future<void> _safe(Future<void> Function() f) async {
+    try {
+      await f();
+    } catch (e) {
+      debugPrint('홈 위젯: $e');
+    }
   }
 
   // 타자 칠 때마다 쓰지 않게 잠깐 모았다가 한 번에
@@ -75,8 +106,9 @@ class HomeWidgetSync {
         for (final e in data.eventsOn(tomorrow)) {...event(e), 'n': true},
       ],
       'todos': [
-        for (final n in data.openNotes.take(6))
-          {'t': n.title, if (n.pinned) 'p': true},
+        // 위젯에 4줄이 보이고, 체크해서 빠지면 다음 것이 올라온다
+        for (final n in data.openNotes.take(10))
+          {'id': n.id, 't': n.title, if (n.pinned) 'p': true},
       ],
       'todoCount': data.openNotes.length,
     };
@@ -93,5 +125,20 @@ class HomeWidgetSync {
       midnight,
     }.toList()..sort();
     return ends;
+  }
+}
+
+/// 위젯에서 할 일을 눌렀을 때 뒤에서 도는 곳 (앱이 꺼져 있어도).
+/// 위젯 화면과 체크 목록은 Kotlin이 이미 바꿔 뒀고, 여기서는 서버에 바로 보내 본다.
+/// 못 보내도 앱을 열 때 [HomeWidgetSync.applyWidgetChecks]가 다시 보낸다.
+@pragma('vm:entry-point')
+Future<void> widgetTapped(Uri? uri) async {
+  final id = uri?.queryParameters['id'];
+  if (uri?.host != 'done' || id == null) return;
+  try {
+    final sent = await Remote.markDoneFromWidget(id);
+    debugPrint('홈 위젯 체크 $id: ${sent ? '서버에 보냄' : '앱 열 때 보냄'}');
+  } catch (e) {
+    debugPrint('홈 위젯 체크 보내기 실패: $e');
   }
 }

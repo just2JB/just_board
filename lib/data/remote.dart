@@ -1,4 +1,8 @@
+import 'dart:convert';
 import 'dart:math';
+
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -51,6 +55,39 @@ class Remote {
   /// 지우면 deleted_at에 표시만 하고, 되돌리기는 표시를 지운다.
   static Future<void> upsertNote(Map<String, dynamic> row) =>
       _db.from('notes').upsert(row, onConflict: 'id');
+
+  /// 폰 홈 위젯에서 할 일을 체크했을 때 (앱이 꺼져 있어도 뒤에서 돈다).
+  ///
+  /// Supabase를 따로 띄우면 로그인 토큰을 새로 받으면서 앱 쪽 토큰이 무효가 될 수 있어서,
+  /// 기기에 저장된 토큰이 아직 살아 있을 때만 쓰고 새로 받지는 않는다.
+  /// 못 보내면 false. 그래도 앱을 열 때 다시 반영된다.
+  static Future<bool> markDoneFromWidget(String id) async {
+    if (!configured) return false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload(); // 앱이 그새 토큰을 바꿨을 수 있다
+    final raw = prefs.getString(
+      'sb-${Uri.parse(url).host.split('.').first}-auth-token',
+    );
+    if (raw == null) return false;
+    final session = jsonDecode(raw) as Map<String, dynamic>;
+    final token = session['access_token'] as String?;
+    final expiresAt = session['expires_at'] as int?;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (token == null || expiresAt == null || expiresAt < now + 60) {
+      return false;
+    }
+    final res = await http.patch(
+      Uri.parse('$url/rest/v1/notes?id=eq.${Uri.encodeQueryComponent(id)}'),
+      headers: {
+        'apikey': _key,
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+        'Prefer': 'return=minimal',
+      },
+      body: jsonEncode({'done': true}),
+    );
+    return res.statusCode >= 200 && res.statusCode < 300;
+  }
 
   // ── 다가오는 것 ───────────────────────────────────
 
