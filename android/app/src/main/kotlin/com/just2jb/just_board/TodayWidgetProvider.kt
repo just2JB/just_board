@@ -44,6 +44,9 @@ class TodayWidgetProvider : HomeWidgetProvider() {
           R.id.widget_root,
           HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java),
       )
+      // 배경 불투명도 0~255. 앱에서 정하고, 안 정했으면 살짝 비치게
+      val alpha = widgetData.getString(ALPHA_KEY, null)?.toIntOrNull() ?: DEFAULT_ALPHA
+      views.setInt(R.id.widget_bg, "setImageAlpha", alpha.coerceIn(0, 255))
       fill(context, views, raw, System.currentTimeMillis())
       appWidgetManager.updateAppWidget(id, views)
     }
@@ -227,6 +230,8 @@ class TodayWidgetProvider : HomeWidgetProvider() {
     private const val ACTION_DONE = "com.just2jb.just_board.WIDGET_TODO_DONE"
     private const val DATA_KEY = "today_widget"
     private const val DONE_KEY = "widget_done"
+    private const val ALPHA_KEY = "widget_bg_alpha"
+    const val DEFAULT_ALPHA = 242 // 95%
     private val ACCENT = Color.parseColor("#A78BFA")
     private val MUTED = Color.parseColor("#8A8A90")
     private val WEEKDAYS = arrayOf("일", "월", "화", "수", "목", "금", "토")

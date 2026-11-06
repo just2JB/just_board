@@ -117,4 +117,13 @@ void main() {
     expect(find.text('보내기 실패'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('폰: 위젯 버튼으로 투명도 슬라이더를 연다', (tester) async {
+    await pumpPhone(tester);
+    await tester.tap(find.byTooltip('홈 화면 위젯'));
+    await tester.pumpAndSettle();
+    expect(find.text('배경 투명도'), findsOneWidget);
+    expect(find.byKey(const ValueKey('widget-transparency')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

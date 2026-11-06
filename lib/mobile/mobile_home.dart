@@ -14,6 +14,7 @@ import '../data/sample_data.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import 'home_widget_sync.dart';
 
 /// 폰 화면: 아래 탭 3개(오늘 · 캘린더 · 메모) + 오른쪽 아래 추가 버튼.
 /// 카드 안 줄(일정, 메모, 달력)은 노트북 대시보드 것을 그대로 쓴다.
@@ -64,6 +65,11 @@ class _MobileHomeState extends State<MobileHome> {
                   ..showSnackBar(SnackBar(content: Text(status)));
               },
             ),
+          IconButton(
+            icon: Icon(Icons.widgets_outlined, color: c.textMuted),
+            tooltip: '홈 화면 위젯',
+            onPressed: () => _showWidgetSheet(context),
+          ),
           IconButton(
             icon: Icon(Icons.search, color: c.textMuted),
             tooltip: '검색',
@@ -403,6 +409,76 @@ Widget _editable(BuildContext context, CalendarEvent e, Widget child) {
     onTap: () => showEventEditDialog(context, e),
     child: SizedBox(width: double.infinity, child: child),
   );
+}
+
+/// 홈 화면 위젯 설정: 배경 투명도. 손을 떼면 위젯에 바로 반영된다
+Future<void> _showWidgetSheet(BuildContext context) {
+  final c = context.colors;
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: c.card,
+    showDragHandle: true,
+    builder: (context) => const Padding(
+      padding: EdgeInsets.fromLTRB(JbSpace.l, 0, JbSpace.l, JbSpace.l),
+      child: _WidgetSettings(),
+    ),
+  );
+}
+
+class _WidgetSettings extends StatefulWidget {
+  const _WidgetSettings();
+
+  @override
+  State<_WidgetSettings> createState() => _WidgetSettingsState();
+}
+
+class _WidgetSettingsState extends State<_WidgetSettings> {
+  double? _value;
+
+  @override
+  void initState() {
+    super.initState();
+    HomeWidgetSync.transparency().then((v) {
+      if (mounted) setState(() => _value = v.toDouble());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final value = _value ?? HomeWidgetSync.defaultTransparency.toDouble();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('홈 화면 위젯', style: JbText.cardTitle.copyWith(color: c.text)),
+        const SizedBox(height: JbSpace.m),
+        Row(
+          children: [
+            Text('배경 투명도', style: JbText.body.copyWith(color: c.text)),
+            const Spacer(),
+            Text(
+              '${value.round()}%',
+              style: JbText.body.copyWith(color: c.accent),
+            ),
+          ],
+        ),
+        Slider(
+          key: const ValueKey('widget-transparency'),
+          value: value,
+          max: 100,
+          divisions: 20,
+          activeColor: c.accent,
+          onChanged: (v) => setState(() => _value = v),
+          onChangeEnd: (v) => HomeWidgetSync.setTransparency(v.round()),
+        ),
+        Text(
+          '0%면 불투명, 100%면 배경 없이 글자만 보여',
+          style: JbText.caption.copyWith(color: c.textMuted),
+        ),
+      ],
+    );
+  }
 }
 
 /// 앱 바의 동기화 표시: 구름 + "오프라인 · 3"처럼 못 보낸 개수

@@ -33,13 +33,35 @@ class HomeWidgetSync {
     if (kIsWeb || !Platform.isAndroid) return;
     SampleData.instance.addListener(_changed);
     _changed();
-    unawaited(_safe(() => HomeWidget.registerInteractivityCallback(widgetTapped)));
+    unawaited(
+      _safe(() => HomeWidget.registerInteractivityCallback(widgetTapped)),
+    );
     unawaited(applyWidgetChecks());
     // 앱이 뒤에 있다가 돌아올 때도 위젯에서 체크한 걸 반영한다
     _lifecycle ??= AppLifecycleListener(onResume: applyWidgetChecks);
   }
 
   static AppLifecycleListener? _lifecycle;
+
+  static const _alphaKey = 'widget_bg_alpha';
+
+  /// 위젯 배경 투명도 0(불투명) ~ 100(완전 투명). 처음엔 5
+  static const defaultTransparency = 5;
+
+  static Future<int> transparency() async {
+    try {
+      final raw = await HomeWidget.getWidgetData<String>(_alphaKey);
+      final alpha = int.tryParse(raw ?? '');
+      if (alpha != null) return 100 - (alpha * 100 / 255).round();
+    } catch (_) {}
+    return defaultTransparency;
+  }
+
+  static Future<void> setTransparency(int percent) => _safe(() async {
+    final alpha = ((100 - percent.clamp(0, 100)) * 255 / 100).round();
+    await HomeWidget.saveWidgetData<String>(_alphaKey, '$alpha');
+    await HomeWidget.updateWidget(qualifiedAndroidName: _provider);
+  });
 
   /// 위젯에서 체크한 할 일을 앱 데이터에 반영한다 (서버 · 노트북까지 보내짐)
   static Future<void> applyWidgetChecks() => _safe(() async {
