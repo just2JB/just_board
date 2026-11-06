@@ -10,6 +10,7 @@ import 'app/tray.dart';
 import 'app/window_mode.dart';
 import 'data/remote.dart';
 import 'data/sample_data.dart';
+import 'mobile/home_widget_sync.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,4 +33,6 @@ Future<void> main() async {
   SampleData.instance.startClock();
   runApp(const JustBoardApp());
   unawaited(SampleData.instance.start());
+  // 폰 홈 화면 위젯에 오늘 일정 · 할 일을 넘긴다 (안드로이드만)
+  HomeWidgetSync.start();
 }
