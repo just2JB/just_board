@@ -7,6 +7,7 @@ import '../app/window_mode.dart';
 import '../common/busy_dot.dart';
 import '../common/format.dart';
 import '../common/note_row.dart';
+import '../common/widget_palette.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
@@ -156,51 +157,65 @@ class WidgetSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final window = WindowModeController.instance;
-    return _TransparencyWheel(
-      // 끌면 창이 움직인다. window_manager의 DragToMoveArea는 두 번 누르기를
-      // 최대화에 써서 모든 누르기가 늦어지므로 직접 건다. 트랙패드 두 손가락은
-      // 스크롤과 달력 넘기기에 쓰도록 빼 둔다
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        supportedDevices: const {
-          PointerDeviceKind.mouse,
-          PointerDeviceKind.touch,
-          PointerDeviceKind.stylus,
-        },
-        onPanStart: (_) => windowManager.startDragging(),
-        child: GestureDetector(
-          onDoubleTap: doubleTapToDashboard ? window.toggleDashboard : null,
-          child: ValueListenableBuilder<int>(
-            valueListenable: window.transparency,
-            builder: (context, t, child) {
-              // 배경과 테두리만 옅어지고 글자는 그대로
-              final keep = 1 - t / 100;
-              return AnimatedContainer(
-                duration: JbMotion.of(context, JbMotion.dot),
-                decoration: BoxDecoration(
-                  color: c.card.withValues(alpha: c.card.a * keep),
-                  borderRadius: BorderRadius.circular(JbRadius.card),
-                  border: Border.all(
-                    color: c.divider.withValues(alpha: c.divider.a * keep),
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        window.transparency,
+        window.background,
+        window.accent,
+      ]),
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        final bg = WidgetPalette.parse(window.background.value);
+        // 고른 포인트 색과 배경색을 위젯 안 전체(체크, 오늘 표시, 칩)에 입힌다
+        final c = context.colors.copyWith(
+          accent: WidgetPalette.parse(window.accent.value),
+          card: bg,
+        );
+        // 배경과 테두리만 옅어지고 글자는 그대로
+        final keep = 1 - window.transparency.value / 100;
+        return Theme(
+          data: theme.copyWith(extensions: [c]),
+          child: _TransparencyWheel(
+            // 끌면 창이 움직인다. window_manager의 DragToMoveArea는 두 번 누르기를
+            // 최대화에 써서 모든 누르기가 늦어지므로 직접 건다. 트랙패드 두 손가락은
+            // 스크롤과 달력 넘기기에 쓰도록 빼 둔다
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              supportedDevices: const {
+                PointerDeviceKind.mouse,
+                PointerDeviceKind.touch,
+                PointerDeviceKind.stylus,
+              },
+              onPanStart: (_) => windowManager.startDragging(),
+              // 오른쪽 클릭: 색 · 투명도 고르기
+              onSecondaryTap: window.openCustomize,
+              child: GestureDetector(
+                onDoubleTap: doubleTapToDashboard
+                    ? window.toggleDashboard
+                    : null,
+                child: AnimatedContainer(
+                  duration: JbMotion.of(context, JbMotion.dot),
+                  padding: const EdgeInsets.fromLTRB(
+                    JbSpace.l,
+                    JbSpace.m,
+                    JbSpace.l,
+                    JbSpace.m,
                   ),
+                  decoration: BoxDecoration(
+                    color: bg.withValues(alpha: keep),
+                    borderRadius: BorderRadius.circular(JbRadius.card),
+                    border: Border.all(
+                      color: c.divider.withValues(alpha: c.divider.a * keep),
+                    ),
+                  ),
+                  child: child,
                 ),
-                child: child,
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                JbSpace.l,
-                JbSpace.m,
-                JbSpace.l,
-                JbSpace.m,
               ),
-              child: child,
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

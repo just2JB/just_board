@@ -6,6 +6,7 @@ import '../common/fade_in.dart';
 import '../common/format.dart';
 import '../common/note_row.dart';
 import '../common/swipe_nav.dart';
+import '../common/widget_palette.dart';
 import '../dashboard/dashboard_page.dart' show EventRow;
 import '../data/models.dart';
 import '../data/sample_data.dart';
@@ -342,7 +343,7 @@ class _DayNumber extends StatelessWidget {
               fontSize: 11.5,
               height: 1,
               color: isToday
-                  ? Colors.white
+                  ? WidgetPalette.onColor(c.accent)
                   : day.weekday == DateTime.sunday
                   ? c.warning
                   : c.text,
@@ -368,22 +369,23 @@ class _EventChip extends StatelessWidget {
 
   final CalendarEvent event;
 
-  /// 종일 일정(기념일, 공휴일)은 청록, 수업은 파랑, 나머지는 보라
+  /// 종일 일정(기념일, 공휴일)은 청록, 수업은 파랑, 나머지는 고른 포인트 색
   static Color colorOf(JbColors c, CalendarEvent e) => e.allDay
       ? const Color(0xFF3F9E8F)
       : e.isClass
       ? const Color(0xFF4F8FCF)
-      : Color.lerp(c.accent, const Color(0xFF6E6AB8), 0.5)!;
+      : c.accent;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final color = colorOf(c, event);
     return Container(
       height: _CellState.chipH,
       padding: const EdgeInsets.symmetric(horizontal: 3),
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
-        color: colorOf(c, event).withValues(alpha: 0.85),
+        color: color.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(3),
       ),
       child: Text(
@@ -394,7 +396,8 @@ class _EventChip extends StatelessWidget {
         style: JbText.caption.copyWith(
           fontSize: 10,
           height: 1.2,
-          color: Colors.white,
+          // 흰색 · 연한 하늘색 포인트면 글자를 어둡게
+          color: WidgetPalette.onColor(color),
         ),
       ),
     );

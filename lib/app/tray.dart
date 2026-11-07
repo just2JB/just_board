@@ -54,6 +54,7 @@ class AppTray with TrayListener {
               ],
             ),
           ),
+          MenuItem(key: 'customize', label: '위젯 꾸미기 (색 · 투명도)…'),
           MenuItem(key: 'visible', label: '숨기기/보이기'),
           MenuItem.separator(),
           MenuItem(key: 'quit', label: '종료'),
@@ -87,6 +88,8 @@ class AppTray with TrayListener {
         _window.setMode(ViewMode.widgetL);
       case 'widgetCal':
         _window.setMode(ViewMode.widgetCal);
+      case 'customize':
+        _window.openCustomize();
       case 'visible':
         _window.toggleVisible();
       case 'quit':

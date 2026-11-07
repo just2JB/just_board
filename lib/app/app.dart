@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import '../widget_view/calendar_widget.dart';
 import '../widget_view/mini_widget.dart';
+import '../widget_view/widget_customize.dart';
 import 'platform.dart';
 import 'window_mode.dart';
 
@@ -62,12 +63,27 @@ class _ShellState extends State<_Shell> with WindowListener {
   void initState() {
     super.initState();
     windowManager.addListener(this);
+    _window.customizeRequests.addListener(_openCustomize);
   }
 
   @override
   void dispose() {
     windowManager.removeListener(this);
+    _window.customizeRequests.removeListener(_openCustomize);
     super.dispose();
+  }
+
+  bool _customizing = false;
+
+  /// 트레이나 위젯 오른쪽 클릭에서 "위젯 꾸미기"를 고르면 (대시보드로 넓힌 뒤) 띄운다
+  Future<void> _openCustomize() async {
+    if (_customizing) return;
+    // 대시보드 화면이 다 바뀐 다음에 띄운다
+    await Future<void>.delayed(JbMotion.open);
+    if (!mounted) return;
+    _customizing = true;
+    await showWidgetCustomizeDialog(context);
+    _customizing = false;
   }
 
   // X 버튼이나 Alt+F4: 끄지 않고 위젯으로 돌아간다 (종료는 트레이 메뉴에서)
