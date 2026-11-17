@@ -1,6 +1,6 @@
 import 'models.dart';
 
-/// 직접 입력 칸에 들어가는 값. 제미나이가 실패했을 때는 [guessEvent]로 미리 채운다.
+/// 일정 입력 칸에 들어가는 값.
 /// 시각은 그날 0시부터 몇 분인지로 들고, 시작 시각이 없으면 종일 일정이다.
 class EventDraft {
   const EventDraft({
@@ -57,7 +57,7 @@ class EventDraft {
       DateTime(d.year, d.month, d.day, min ~/ 60, min % 60);
 }
 
-/// 일정 하나를 보고 직접 입력 칸을 채운다 (말로 넣은 걸 고칠 때)
+/// 일정 하나를 보고 입력 칸을 채운다 (일정 고치기 창)
 EventDraft draftFromEvent(CalendarEvent e) {
   DateTime day(DateTime t) => DateTime(t.year, t.month, t.day);
   if (e.allDay) {
@@ -78,7 +78,7 @@ EventDraft draftFromEvent(CalendarEvent e) {
   );
 }
 
-// ── 제미나이 없이 키워드로 어림잡기 ─────────────────────
+// ── 날짜 · 시각 글자 읽기 ─────────────────────────────
 
 const _weekdays = '월화수목금토일';
 
@@ -94,64 +94,6 @@ final _time = RegExp(
   r'(오전|오후|아침|낮|저녁|밤|새벽)?\s*(\d{1,2})\s*'
   r'(?::\s*(\d{2})|시(?!간)(?:\s*(\d{1,2})\s*분|\s*(반))?)',
 );
-final _place = RegExp(r'(?:@\s*(\S+))|(\S+?)\s*에서(?=\s|$)');
-
-/// 남은 글자에서 제목으로 쓰지 않을 토씨, 기호
-const _filler = {'에', '부터', '까지', '~', '-', '–', '쯤', '정도', '에서', '은', '는'};
-
-/// "다음주 금요일 오후 2시에 강남역에서 팀플" → 날짜, 시각, 장소, 제목.
-/// 못 찾은 칸은 비우거나 오늘로 둔다. 확인은 사람이 한다.
-EventDraft guessEvent(String text, DateTime now) {
-  final today = DateTime(now.year, now.month, now.day);
-  var rest = ' $text ';
-  String cut(Match m) {
-    rest = rest.replaceRange(m.start, m.end, ' ' * (m.end - m.start));
-    return m[0]!;
-  }
-
-  DateTime? date = _findDate(rest, today, cut);
-
-  final times = <int>[];
-  final periods = <String?>[];
-  for (final m in _time.allMatches(rest).take(2).toList()) {
-    final h = int.parse(m[2]!);
-    final min = m[5] != null ? 30 : int.tryParse(m[3] ?? m[4] ?? '') ?? 0;
-    if (h > 24 || min > 59) continue;
-    periods.add(m[1]);
-    times.add(_hour(h, m[1]) * 60 + min);
-    cut(m);
-  }
-  int? start = times.isNotEmpty ? times[0] : null;
-  int? end = times.length > 1 ? times[1] : null;
-  // "오후 3시~5시": 끝에 오전/오후가 없고 시작보다 이르면 오후로 본다
-  if (start != null && end != null && periods[1] == null && end <= start) {
-    if (end < 12 * 60 && end + 12 * 60 > start) end += 12 * 60;
-  }
-
-  String? location;
-  final p = _place.firstMatch(rest);
-  if (p != null) {
-    location = (p[1] ?? p[2])!.trim();
-    cut(p);
-  }
-
-  final words = rest
-      .split(RegExp(r'\s+'))
-      .map((w) => w.replaceAll(RegExp(r'^[,.~\-–]+|[,.~\-–]+$'), ''))
-      .where((w) => w.isNotEmpty && !_filler.contains(w))
-      .toList();
-  var title = words.join(' ');
-  if (title.isEmpty) title = text.trim();
-
-  return EventDraft(
-    title: title,
-    date: date ?? today,
-    start: start,
-    end: start == null ? null : end,
-    location: location == null || location.isEmpty ? null : location,
-  );
-}
-
 DateTime? _findDate(String s, DateTime today, String Function(Match) cut) {
   // 지난 날짜면 다음 해/달로 넘긴다
   DateTime md(int month, int day) {

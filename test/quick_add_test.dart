@@ -19,23 +19,7 @@ void main() {
     );
   }
 
-  testWidgets('제미나이가 실패하면 찾은 내용으로 칸을 채운다', (tester) async {
-    await pump(tester);
-    // 테스트에는 서버가 없어서 해석이 항상 실패한다
-    await tester.enterText(find.byType(TextField), '내일 오후 3시 강남역에서 동아리 회의');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('칸을 채워 놨어'), findsOneWidget);
-    String text(String key) =>
-        tester.widget<TextField>(find.byKey(ValueKey(key))).controller!.text;
-    expect(text('manual-title'), '동아리 회의');
-    expect(text('manual-start'), '15:00');
-    expect(text('manual-place'), '강남역');
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('직접 입력: 빈 칸 확인 후 종일 전환', (tester) async {
+  testWidgets('일정 추가: 빈 칸 확인 후 종일 전환', (tester) async {
     await pump(tester);
     await tester.tap(find.byKey(const ValueKey('quick-add-manual')));
     await tester.pumpAndSettle();
@@ -77,6 +61,23 @@ void main() {
     await tester.tap(find.text('취소'));
     await tester.pump();
     expect(find.byKey(const ValueKey('manual-title')), findsNothing);
+    expect(find.byKey(const ValueKey('quick-add-manual')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('폰 추가 시트에서는 칸이 열린 채로 뜬다', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: const Material(child: QuickAdd(startOpen: true)),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('manual-title')), findsOneWidget);
+    expect(find.byKey(const ValueKey('quick-add-manual')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

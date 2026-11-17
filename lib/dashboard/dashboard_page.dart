@@ -606,7 +606,7 @@ class _ScheduleCard extends StatelessWidget {
                 ),
               ),
             ),
-          if (data.canQuickAdd) const QuickAdd(key: ValueKey('quick-add')),
+          if (data.canAddEvent) const QuickAdd(key: ValueKey('quick-add')),
           // 날짜를 넘기면 이전 일정은 바로 빠지고 새 일정만 살짝 떠오른다
           FadeIn(
             key: ValueKey(day),
