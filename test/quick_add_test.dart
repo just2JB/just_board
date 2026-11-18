@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_board/app/voice.dart';
 import 'package:just_board/dashboard/quick_add.dart';
 import 'package:just_board/theme/app_theme.dart';
 
@@ -80,4 +81,59 @@ void main() {
     expect(find.byKey(const ValueKey('quick-add-manual')), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('말로 추가: 들은 문장으로 칸을 채운다', (tester) async {
+    Voice.debugListen = () async => '내일 오후 세 시 강남역에서 팀플';
+    addTearDown(() => Voice.debugListen = null);
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('quick-add-voice')));
+    await tester.pumpAndSettle();
+
+    String text(String key) =>
+        tester.widget<TextField>(find.byKey(ValueKey(key))).controller!.text;
+    expect(text('manual-title'), '팀플');
+    expect(text('manual-start'), '15:00');
+    expect(text('manual-place'), '강남역');
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    expect(text('manual-date'), draftDateTextFor(tomorrow));
+    expect(find.textContaining('들은 말: 내일 오후 세 시'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('말로 추가: 받아 적기를 닫으면 원래대로', (tester) async {
+    Voice.debugListen = () async => null;
+    addTearDown(() => Voice.debugListen = null);
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('quick-add-voice')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('quick-add-manual')), findsOneWidget);
+    expect(find.byKey(const ValueKey('manual-title')), findsNothing);
+  });
+
+  testWidgets('말로 추가를 못 쓰면 문장을 직접 써도 된다', (tester) async {
+    Voice.debugListen = () async =>
+        throw const VoiceUnavailable('이 기기에서는 말로 추가를 못 써');
+    addTearDown(() => Voice.debugListen = null);
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('quick-add-voice')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('문장을 직접 써도 돼'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-add-sentence')),
+      '11월 3일 10시 반 치과',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('manual-title')))
+          .controller!
+          .text,
+      '치과',
+    );
+    expect(tester.takeException(), isNull);
+  });
 }
+
+String draftDateTextFor(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
