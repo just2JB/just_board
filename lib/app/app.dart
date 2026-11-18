@@ -6,6 +6,7 @@ import '../dashboard/dashboard_page.dart';
 import '../mobile/mobile_home.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
+import '../theme/theme_mode.dart';
 import '../theme/tokens.dart';
 import '../widget_view/mini_widget.dart';
 import 'platform.dart';
@@ -16,13 +17,17 @@ class JustBoardApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'just_board',
-      debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
-      themeMode: ThemeMode.dark, // 다크 기본. 설정 화면은 나중에
-      home: isDesktop ? const _Shell() : const _MobileShell(),
+    // 제목 줄(노트북)이나 위쪽 버튼(폰)에서 바꾸면 바로 다시 그린다
+    return ValueListenableBuilder(
+      valueListenable: ThemeModeController.instance,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'just_board',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
+        themeMode: mode,
+        home: isDesktop ? const _Shell() : const _MobileShell(),
+      ),
     );
   }
 }

@@ -8,7 +8,7 @@ import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
-/// 미니 달력. 일정 있는 날은 점(일정이 많을수록 진하게), D-day는 보라 점.
+/// 미니 달력. 일정 있는 날은 점(일정이 많을수록 진하게), D-day는 강조색 점.
 /// 날짜를 누르면 일정 카드가 그날로 넘어간다.
 class MonthCalendar extends StatefulWidget {
   const MonthCalendar({super.key});

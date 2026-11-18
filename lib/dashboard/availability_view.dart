@@ -7,7 +7,7 @@ import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
-/// 웬투밋처럼 한 주를 30분 칸으로 펼쳐, 일정이 없는 칸을 보라색으로 칠한다.
+/// 웬투밋처럼 한 주를 30분 칸으로 펼쳐, 일정이 없는 칸을 강조색으로 칠한다.
 /// 시간표 + 구글 캘린더 일정을 그대로 쓰고, 빈 시간은 글로 복사할 수 있다.
 Future<void> showAvailabilityDialog(BuildContext context) {
   return showDialog<void>(

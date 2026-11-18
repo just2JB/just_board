@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 배경 없음: 책갈피만 보이게 투명 -->
-    <color name="ic_launcher_background">#00000000</color>
+    <!-- 흑백 아이콘: 검은 바탕 위에 흰 책갈피 -->
+    <color name="ic_launcher_background">#FF0A0A0A</color>
 </resources>

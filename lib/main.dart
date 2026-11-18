@@ -10,6 +10,7 @@ import 'app/tray.dart';
 import 'app/window_mode.dart';
 import 'data/remote.dart';
 import 'data/sample_data.dart';
+import 'theme/theme_mode.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +30,8 @@ Future<void> main() async {
   }
   // 저장된 로그인 상태만 읽고(네트워크 없음) 데이터는 뜬 다음에 받는다
   await Remote.init();
+  // 첫 화면부터 고른 테마로 (안 읽히면 시스템 설정)
+  await ThemeModeController.instance.load();
   SampleData.instance.startClock();
   runApp(const JustBoardApp());
   unawaited(SampleData.instance.start());

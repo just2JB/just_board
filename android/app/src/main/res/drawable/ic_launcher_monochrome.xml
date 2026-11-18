@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 보라 책갈피 아이콘 (108dp 적응형 캔버스, 배경 없음). 가운데 점은 뚫려 있음 -->
+<!-- 테마 아이콘(안드로이드 13+)용 책갈피 모양 (108dp 적응형 캔버스). 가운데 점은 뚫려 있음 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">

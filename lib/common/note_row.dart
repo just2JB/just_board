@@ -397,7 +397,7 @@ class _InlineEditorState extends State<InlineEditor> {
   }
 }
 
-/// 보라색 동그라미 안의 추천 순위 숫자
+/// 강조색 동그라미 안의 추천 순위 숫자
 class RankBadge extends StatelessWidget {
   const RankBadge({super.key, required this.rank});
 
