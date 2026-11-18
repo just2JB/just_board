@@ -4,6 +4,7 @@ import '../common/busy_dot.dart';
 import '../common/dash_card.dart';
 import '../common/fade_in.dart';
 import '../common/live.dart';
+import '../common/swipe_nav.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
@@ -66,52 +67,57 @@ class _MonthCalendarState extends State<MonthCalendar> {
           _arrow(Icons.chevron_right, () => _shift(1)),
         ],
       ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              for (final w in ['일', '월', '화', '수', '목', '금', '토'])
-                Expanded(
-                  child: Text(
-                    w,
-                    textAlign: TextAlign.center,
-                    style: JbText.caption.copyWith(
-                      fontSize: 10.5,
-                      color: c.textMuted,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: JbSpace.xs),
-          // 달을 넘기면 옆으로 밀려나고, 5주↔6주 높이도 부드럽게 바뀐다
-          FadeIn(
-            key: ValueKey(_month),
-            child: Column(
+      // 옆으로 밀거나 트랙패드로 밀면 이전 · 다음 달
+      child: SwipeNav(
+        onPrev: () => _shift(-1),
+        onNext: () => _shift(1),
+        child: Column(
+          children: [
+            Row(
               children: [
-                // GridView는 IntrinsicHeight 안에서 깨져서 Row로 직접 그린다.
-                for (var r = 0; r < cells.length; r += 7)
-                  SizedBox(
-                    height: 30,
-                    child: Row(
-                      children: [
-                        for (final day in cells.sublist(r, r + 7))
-                          Expanded(
-                            child: day == null
-                                ? const SizedBox.shrink()
-                                : _DayCell(
-                                    day: day,
-                                    isToday: day == today,
-                                    isSelected: day == data.selectedDay,
-                                  ),
-                          ),
-                      ],
+                for (final w in ['일', '월', '화', '수', '목', '금', '토'])
+                  Expanded(
+                    child: Text(
+                      w,
+                      textAlign: TextAlign.center,
+                      style: JbText.caption.copyWith(
+                        fontSize: 10.5,
+                        color: c.textMuted,
+                      ),
                     ),
                   ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: JbSpace.xs),
+            // 달을 넘기면 옆으로 밀려나고, 5주↔6주 높이도 부드럽게 바뀐다
+            FadeIn(
+              key: ValueKey(_month),
+              child: Column(
+                children: [
+                  // GridView는 IntrinsicHeight 안에서 깨져서 Row로 직접 그린다.
+                  for (var r = 0; r < cells.length; r += 7)
+                    SizedBox(
+                      height: 30,
+                      child: Row(
+                        children: [
+                          for (final day in cells.sublist(r, r + 7))
+                            Expanded(
+                              child: day == null
+                                  ? const SizedBox.shrink()
+                                  : _DayCell(
+                                      day: day,
+                                      isToday: day == today,
+                                      isSelected: day == data.selectedDay,
+                                    ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
