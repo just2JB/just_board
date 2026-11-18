@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/voice.dart';
 import '../common/format.dart';
 import '../data/event_guess.dart';
 import '../data/models.dart';
@@ -8,7 +9,9 @@ import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
-/// 일정 추가. 버튼을 누르면 칸(제목·날짜·시각·장소)이 열리고, Enter로 캘린더에 넣는다.
+/// 일정 추가. "일정 추가"를 누르면 칸(제목·날짜·시각·장소)이 열리고, Enter로 캘린더에 넣는다.
+/// 옆 마이크를 누르면 말로 추가: 들은 문장에서 날짜·시각·장소·제목을 찾아 같은 칸에 채워 둔다.
+/// 확인하고 고쳐서 등록하면 된다. 문장 읽기는 앱 안에서 해서 API 키가 필요 없다.
 /// Esc나 취소로 닫는다. [startOpen]이면 처음부터 칸을 연 채로 뜬다 (폰 추가 시트).
 class QuickAdd extends StatefulWidget {
   const QuickAdd({super.key, this.startOpen = false});
@@ -30,10 +33,25 @@ class _QuickAddState extends State<QuickAdd> {
   /// 칸을 새 값으로 다시 열 때마다 올린다
   int _draftKey = 0;
 
+  /// 말로 추가 문장 칸 (윈도우는 여기에 받아 적고, 폰은 들은 문장을 보여 준다)
+  final _sentence = TextEditingController();
+  final _sentenceFocus = FocusNode();
+  bool _saying = false;
+
+  /// 마지막으로 칸을 채운 문장
+  String? _heard;
+
   @override
   void initState() {
     super.initState();
     if (widget.startOpen) _draft = _blank(DateTime.now());
+  }
+
+  @override
+  void dispose() {
+    _sentence.dispose();
+    _sentenceFocus.dispose();
+    super.dispose();
   }
 
   Future<bool> _add(CalendarEvent e) async {
@@ -47,6 +65,7 @@ class _QuickAddState extends State<QuickAdd> {
       SampleData.instance.selectDay(e.start);
       _done = '추가했어: ${e.title}';
       _draft = null;
+      _heard = null;
       ok = true;
     } catch (err) {
       _error = '캘린더에 못 넣었어: $err';
@@ -59,6 +78,8 @@ class _QuickAddState extends State<QuickAdd> {
   void _toggle() => setState(() {
     _error = null;
     _done = null;
+    _saying = false;
+    _heard = null;
     if (_draft != null) {
       _draft = null;
       return;
@@ -75,9 +96,59 @@ class _QuickAddState extends State<QuickAdd> {
     return EventDraft(title: '', date: day, start: start);
   }
 
+  /// 마이크: 폰은 받아 적기 창을 띄워 바로 칸을 채우고,
+  /// 윈도우는 문장 칸을 열어 음성 입력을 켠다 (말하고 Enter).
+  Future<void> _listen() async {
+    setState(() {
+      _error = null;
+      _done = null;
+      _saying = true;
+      if (!Voice.returnsText) _sentence.clear();
+    });
+    if (!Voice.returnsText) {
+      // 음성 입력은 커서가 있는 칸에 적으니, 칸에 먼저 커서를 둔다
+      _sentenceFocus.requestFocus();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    }
+    try {
+      final text = await Voice.listen();
+      if (!mounted) return;
+      if (text != null) {
+        _sentence.text = text;
+        _fill(text);
+      } else if (Voice.returnsText) {
+        // 받아 적기 창을 그냥 닫았다
+        setState(() => _saying = false);
+      }
+    } on VoiceUnavailable catch (e) {
+      if (!mounted) return;
+      setState(() => _error = '$e. 문장을 직접 써도 돼.');
+      _sentenceFocus.requestFocus();
+    }
+  }
+
+  /// 문장 → 칸 채우기
+  void _fill(String text) {
+    final t = text.trim();
+    if (t.isEmpty) return;
+    setState(() {
+      _error = null;
+      _saying = false;
+      _heard = t;
+      _draft = guessEvent(
+        t,
+        DateTime.now(),
+        fallbackDay: SampleData.instance.selectedDay,
+      );
+      _draftKey++;
+    });
+  }
+
   void _cancel() => setState(() {
     _error = null;
     _draft = null;
+    _saying = false;
+    _heard = null;
   });
 
   @override
@@ -85,33 +156,106 @@ class _QuickAddState extends State<QuickAdd> {
     final c = context.colors;
     final draft = _draft;
 
+    final mic = SizedBox(
+      width: 32,
+      height: 32,
+      child: IconButton(
+        key: const ValueKey('quick-add-voice'),
+        tooltip: '말로 일정 추가',
+        padding: EdgeInsets.zero,
+        onPressed: _busy ? null : _listen,
+        icon: Icon(
+          Icons.mic_none,
+          size: 18,
+          color: _saying ? c.accent : c.textMuted,
+        ),
+      ),
+    );
+
     return Padding(
       padding: const EdgeInsets.only(bottom: JbSpace.m),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (draft == null)
-            SizedBox(
-              height: 32,
-              child: OutlinedButton.icon(
-                key: const ValueKey('quick-add-manual'),
-                onPressed: _busy ? null : _toggle,
-                icon: Icon(Icons.add, size: 16, color: c.textMuted),
-                label: Text(
-                  '일정 추가',
-                  style: JbText.caption.copyWith(color: c.textMuted),
-                ),
-                style: OutlinedButton.styleFrom(
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(horizontal: JbSpace.s),
-                  side: BorderSide(color: c.divider),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(JbRadius.button),
+          if (_saying)
+            CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): _cancel,
+              },
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 32,
+                      child: TextField(
+                        key: const ValueKey('quick-add-sentence'),
+                        controller: _sentence,
+                        focusNode: _sentenceFocus,
+                        style: JbText.body,
+                        cursorColor: c.accent,
+                        onSubmitted: _fill,
+                        decoration: _boxDecoration(
+                          c,
+                          Voice.returnsText
+                              ? '듣는 중… · 내일 3시 동아리 회의'
+                              : '말하고 Enter · 내일 3시 동아리 회의',
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: JbSpace.xs),
+                  mic,
+                ],
               ),
             )
-          else
+          else if (draft == null)
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 32,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('quick-add-manual'),
+                      onPressed: _busy ? null : _toggle,
+                      icon: Icon(Icons.add, size: 16, color: c.textMuted),
+                      label: Text(
+                        '일정 추가',
+                        style: JbText.caption.copyWith(color: c.textMuted),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: JbSpace.s,
+                        ),
+                        side: BorderSide(color: c.divider),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(JbRadius.button),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: JbSpace.xs),
+                mic,
+              ],
+            )
+          else if (widget.startOpen || _heard != null)
+            // 칸이 열려 있어도 말로 다시 채울 수 있게 (폰 추가 시트, 들은 문장 확인)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _heard == null ? '말로 채우기' : '들은 말: $_heard',
+                    key: const ValueKey('quick-add-heard'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: JbText.caption.copyWith(color: c.textMuted),
+                  ),
+                ),
+                mic,
+              ],
+            ),
+          if (draft != null && !_saying)
             EventForm(
               key: ValueKey('quick-add-form-$_draftKey'),
               initial: draft,
@@ -120,7 +264,7 @@ class _QuickAddState extends State<QuickAdd> {
               onCancel: _cancel,
             ),
           if (_error != null) _Line(_error!, color: c.warning),
-          if (_done != null && draft == null && _error == null)
+          if (_done != null && draft == null && _error == null && !_saying)
             _Line(_done!, color: c.textMuted),
         ],
       ),

@@ -41,6 +41,10 @@ class FlutterWindow : public Win32Window {
   // 두 번째 실행 신호를 Dart 쪽(대시보드 열기)으로 넘기는 통로
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       instance_channel_;
+
+  // 말로 일정 추가: 윈도우 음성 입력(Win+H)을 켜는 통로 (lib/app/voice.dart)
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      voice_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

@@ -78,7 +78,7 @@ EventDraft draftFromEvent(CalendarEvent e) {
   );
 }
 
-// ── 날짜 · 시각 글자 읽기 ─────────────────────────────
+// ── 날짜 · 시각 글자 읽기 (칸, 말로 추가) ──────────────
 
 const _weekdays = '월화수목금토일';
 
@@ -94,6 +94,90 @@ final _time = RegExp(
   r'(오전|오후|아침|낮|저녁|밤|새벽)?\s*(\d{1,2})\s*'
   r'(?::\s*(\d{2})|시(?!간)(?:\s*(\d{1,2})\s*분|\s*(반))?)',
 );
+final _place = RegExp(r'(?:@\s*(\S+))|(\S+?)\s*에서(?=\s|$)');
+
+/// 남은 글자에서 제목으로 쓰지 않을 토씨, 기호
+const _filler = {'에', '부터', '까지', '~', '-', '–', '쯤', '정도', '에서', '은', '는'};
+
+/// 말로 받아 적으면 "세 시", "열한시 반"처럼 숫자가 한글로 올 때가 있다
+const _nativeHours = {
+  '열두': 12,
+  '열한': 11,
+  '열': 10,
+  '아홉': 9,
+  '여덟': 8,
+  '일곱': 7,
+  '여섯': 6,
+  '다섯': 5,
+  '네': 4,
+  '세': 3,
+  '두': 2,
+  '한': 1,
+};
+final _nativeHour = RegExp(
+  '(?<![가-힣])(${_nativeHours.keys.join('|')})\\s*시(?!간)',
+);
+
+/// "세 시" → "3시", "다음 주" → "다음주"
+String _spoken(String text) => text
+    .replaceAllMapped(_nativeHour, (m) => '${_nativeHours[m[1]]}시')
+    .replaceAllMapped(RegExp(r'(다음|이번|담|다다음)\s+주'), (m) => '${m[1]}주');
+
+/// "다음주 금요일 오후 2시에 강남역에서 팀플" → 날짜, 시각, 장소, 제목.
+/// 말로 받아 적은 문장도 이걸로 읽는다. 못 찾은 칸은 비우거나 [fallbackDay](없으면 오늘)로 둔다.
+/// 확인은 사람이 한다.
+EventDraft guessEvent(String text, DateTime now, {DateTime? fallbackDay}) {
+  final today = DateTime(now.year, now.month, now.day);
+  text = _spoken(text.trim());
+  var rest = ' $text ';
+  String cut(Match m) {
+    rest = rest.replaceRange(m.start, m.end, ' ' * (m.end - m.start));
+    return m[0]!;
+  }
+
+  DateTime? date = _findDate(rest, today, cut);
+
+  final times = <int>[];
+  final periods = <String?>[];
+  for (final m in _time.allMatches(rest).take(2).toList()) {
+    final h = int.parse(m[2]!);
+    final min = m[5] != null ? 30 : int.tryParse(m[3] ?? m[4] ?? '') ?? 0;
+    if (h > 24 || min > 59) continue;
+    periods.add(m[1]);
+    times.add(_hour(h, m[1]) * 60 + min);
+    cut(m);
+  }
+  int? start = times.isNotEmpty ? times[0] : null;
+  int? end = times.length > 1 ? times[1] : null;
+  // "오후 3시~5시": 끝에 오전/오후가 없고 시작보다 이르면 오후로 본다
+  if (start != null && end != null && periods[1] == null && end <= start) {
+    if (end < 12 * 60 && end + 12 * 60 > start) end += 12 * 60;
+  }
+
+  String? location;
+  final p = _place.firstMatch(rest);
+  if (p != null) {
+    location = (p[1] ?? p[2])!.trim();
+    cut(p);
+  }
+
+  final words = rest
+      .split(RegExp(r'\s+'))
+      .map((w) => w.replaceAll(RegExp(r'^[,.~\-–]+|[,.~\-–]+$'), ''))
+      .where((w) => w.isNotEmpty && !_filler.contains(w))
+      .toList();
+  var title = words.join(' ');
+  if (title.isEmpty) title = text;
+
+  return EventDraft(
+    title: title,
+    date: date ?? fallbackDay ?? today,
+    start: start,
+    end: start == null ? null : end,
+    location: location == null || location.isEmpty ? null : location,
+  );
+}
+
 DateTime? _findDate(String s, DateTime today, String Function(Match) cut) {
   // 지난 날짜면 다음 해/달로 넘긴다
   DateTime md(int month, int day) {

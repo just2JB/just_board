@@ -54,5 +54,9 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- 말로 일정 추가: 안드로이드 11부터는 받아 적기 창도 여기 적어 둬야 찾는다 -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH"/>
+        </intent>
     </queries>
 </manifest>
