@@ -139,9 +139,11 @@ class _ShellState extends State<_Shell> with WindowListener {
                   mode: mode,
                   size: size,
                   child: mode.isCalendar
-                      ? const CalendarWidget()
+                      ? const _WidgetTheme(child: CalendarWidget())
                       : mode.isWidget
-                      ? MiniWidget(mode: ViewMode.tierFor(size))
+                      ? _WidgetTheme(
+                          child: MiniWidget(mode: ViewMode.tierFor(size)),
+                        )
                       : const DashboardPage(),
                 ),
               ),
@@ -151,6 +153,19 @@ class _ShellState extends State<_Shell> with WindowListener {
       ),
     );
   }
+}
+
+/// 위젯 배경은 늘 어두운 색(위젯 색 목록)이라, 앱이 라이트 모드여도
+/// 위젯 글자색은 바뀌지 않게 다크 테마로 고정한다
+class _WidgetTheme extends StatelessWidget {
+  const _WidgetTheme({required this.child});
+
+  final Widget child;
+
+  static final _dark = buildTheme(Brightness.dark);
+
+  @override
+  Widget build(BuildContext context) => Theme(data: _dark, child: child);
 }
 
 /// 전환 중에는 창 크기가 먼저 바뀌어서, 사라지는 화면이 남은 250ms 동안
