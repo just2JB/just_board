@@ -47,4 +47,6 @@ flutter {
 dependencies {
     // 새 버전 APK를 설치 화면에 넘기는 FileProvider
     implementation("androidx.core:core:1.13.1")
+    // 홈 위젯 일정 목록(스크롤). 안드로이드 12 아래에서도 같은 코드로 돌게 해 준다
+    implementation("androidx.core:core-remoteviews:1.1.0")
 }

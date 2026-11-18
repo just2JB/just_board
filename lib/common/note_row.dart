@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/models.dart';
+import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import 'link_card.dart';
@@ -150,102 +151,105 @@ class _NoteRowState extends State<NoteRow> {
     final canOpen = widget.expandable && (note.hasBody || _editable);
     final selectable = widget.onSelect != null;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _hoverable(
-          selectable,
-          canOpen,
-          AnimatedContainer(
-            duration: JbMotion.of(context, JbMotion.dot),
-            curve: JbMotion.curve,
-            padding: EdgeInsets.symmetric(
-              // 고르는 목록에서는 한 줄을 크게
-              vertical: selectable ? JbSpace.m + 2 : JbSpace.xs,
-              horizontal: selectable ? JbSpace.m : 0,
-            ),
-            decoration: BoxDecoration(
-              color: widget.selected
-                  ? c.accent.withValues(alpha: 0.12)
-                  : _hover
-                  ? c.text.withValues(alpha: 0.04)
-                  : c.text.withValues(alpha: 0),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              children: [
-                _CheckBox(done: note.done, onTap: widget.onToggle),
-                const SizedBox(width: JbSpace.s),
-                Expanded(
-                  child: _editingTitle
-                      ? InlineEditor(
-                          initial: note.title,
-                          style: JbText.body,
-                          onDone: (text) {
-                            setState(() => _editingTitle = false);
-                            if (text != null) widget.onEdit!(title: text);
-                          },
-                        )
-                      : MouseRegion(
-                          cursor: canOpen || selectable
-                              ? SystemMouseCursors.click
-                              : MouseCursor.defer,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: canOpen || _editable || selectable
-                                ? () => _onTitleTap(canOpen)
-                                : null,
-                            onSecondaryTapDown: _editable ? _showMenu : null,
-                            child: _StrikeText(
-                              note.title,
-                              done: note.done,
-                              bold: _open,
-                              size: selectable ? 15 : null,
+    return _CheckOut(
+      leaving: SampleData.instance.isLeaving(note),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _hoverable(
+            selectable,
+            canOpen,
+            AnimatedContainer(
+              duration: JbMotion.of(context, JbMotion.dot),
+              curve: JbMotion.curve,
+              padding: EdgeInsets.symmetric(
+                // 고르는 목록에서는 한 줄을 크게
+                vertical: selectable ? JbSpace.m + 2 : JbSpace.xs,
+                horizontal: selectable ? JbSpace.m : 0,
+              ),
+              decoration: BoxDecoration(
+                color: widget.selected
+                    ? c.accent.withValues(alpha: 0.12)
+                    : _hover
+                    ? c.text.withValues(alpha: 0.04)
+                    : c.text.withValues(alpha: 0),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                children: [
+                  _CheckBox(done: note.done, onTap: widget.onToggle),
+                  const SizedBox(width: JbSpace.s),
+                  Expanded(
+                    child: _editingTitle
+                        ? InlineEditor(
+                            initial: note.title,
+                            style: JbText.body,
+                            onDone: (text) {
+                              setState(() => _editingTitle = false);
+                              if (text != null) widget.onEdit!(title: text);
+                            },
+                          )
+                        : MouseRegion(
+                            cursor: canOpen || selectable
+                                ? SystemMouseCursors.click
+                                : MouseCursor.defer,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: canOpen || _editable || selectable
+                                  ? () => _onTitleTap(canOpen)
+                                  : null,
+                              onSecondaryTapDown: _editable ? _showMenu : null,
+                              child: _StrikeText(
+                                note.title,
+                                done: note.done,
+                                bold: _open,
+                                size: selectable ? 15 : null,
+                              ),
                             ),
                           ),
-                        ),
-                ),
-                if (note.pinned) ...[
-                  const SizedBox(width: JbSpace.s),
-                  Icon(Icons.push_pin, size: 12, color: c.textMuted),
-                ],
-                if (note.hasBody) ...[
-                  const SizedBox(width: JbSpace.s),
-                  Tooltip(
-                    message: '내용 있음',
-                    child: Icon(Icons.notes, size: 14, color: c.textMuted),
                   ),
+                  if (note.pinned) ...[
+                    const SizedBox(width: JbSpace.s),
+                    Icon(Icons.push_pin, size: 12, color: c.textMuted),
+                  ],
+                  if (note.hasBody) ...[
+                    const SizedBox(width: JbSpace.s),
+                    Tooltip(
+                      message: '내용 있음',
+                      child: Icon(Icons.notes, size: 14, color: c.textMuted),
+                    ),
+                  ],
+                  if (widget.rank != null && !note.done) ...[
+                    const SizedBox(width: JbSpace.s),
+                    RankBadge(rank: widget.rank!),
+                  ],
                 ],
-                if (widget.rank != null && !note.done) ...[
-                  const SizedBox(width: JbSpace.s),
-                  RankBadge(rank: widget.rank!),
-                ],
-              ],
+              ),
             ),
           ),
-        ),
-        AnimatedSize(
-          duration: JbMotion.of(context, JbMotion.memo),
-          curve: JbMotion.curve,
-          alignment: Alignment.topLeft,
-          child: _open && canOpen
-              ? Container(
-                  margin: const EdgeInsets.only(
-                    left: 6,
-                    top: JbSpace.xs,
-                    bottom: JbSpace.s,
-                  ),
-                  padding: const EdgeInsets.only(left: JbSpace.m),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      left: BorderSide(color: c.accent, width: 1.5),
+          AnimatedSize(
+            duration: JbMotion.of(context, JbMotion.memo),
+            curve: JbMotion.curve,
+            alignment: Alignment.topLeft,
+            child: _open && canOpen
+                ? Container(
+                    margin: const EdgeInsets.only(
+                      left: 6,
+                      top: JbSpace.xs,
+                      bottom: JbSpace.s,
                     ),
-                  ),
-                  child: _bodyView(context, note),
-                )
-              : const SizedBox(width: double.infinity),
-        ),
-      ],
+                    padding: const EdgeInsets.only(left: JbSpace.m),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(color: c.accent, width: 1.5),
+                      ),
+                    ),
+                    child: _bodyView(context, note),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
     );
   }
 
@@ -524,4 +528,71 @@ class _StrikePainter extends CustomPainter {
   @override
   bool shouldRepaint(_StrikePainter old) =>
       old.progress != progress || old.color != color;
+}
+
+/// 할 일을 체크하면: 체크 표시와 취소선이 먼저 그려지고, 잠깐 뒤 줄이 위로 접히며 사라진다.
+/// 실제로 목록에서 빠지는 건 [SampleData.checkLinger] 뒤 (그때쯤 높이는 이미 0)
+class _CheckOut extends StatefulWidget {
+  const _CheckOut({required this.leaving, required this.child});
+
+  final bool leaving;
+  final Widget child;
+
+  @override
+  State<_CheckOut> createState() => _CheckOutState();
+}
+
+class _CheckOutState extends State<_CheckOut>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    // 남겨 두는 시간보다 살짝 짧게: 빠지기 전에 다 접힌다
+    duration: SampleData.checkLinger - const Duration(milliseconds: 50),
+  );
+  late final _fold = CurvedAnimation(
+    parent: _c,
+    curve: const Interval(0.6, 1, curve: Curves.easeInCubic),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.leaving) _c.forward();
+  }
+
+  @override
+  void didUpdateWidget(_CheckOut old) {
+    super.didUpdateWidget(old);
+    if (widget.leaving && !old.leaving) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _c.value = 1;
+      } else {
+        _c.forward(from: 0);
+      }
+    } else if (!widget.leaving && old.leaving) {
+      _c.value = 0; // 체크를 바로 풀었으면 제자리
+    }
+  }
+
+  @override
+  void dispose() {
+    _fold.dispose();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _fold,
+    builder: (context, child) => _fold.value == 0
+        ? child!
+        : ClipRect(
+            child: Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1 - _fold.value,
+              child: Opacity(opacity: 1 - _fold.value, child: child),
+            ),
+          ),
+    child: widget.child,
+  );
 }

@@ -554,6 +554,21 @@ class SampleData extends ChangeNotifier {
   bool _reconnecting = false;
 
   /// 쌓인 변경을 보내고 최신 내용을 다시 받는다. 구름 아이콘을 눌러도 부른다.
+  /// 새로고침 버튼 · 당겨서 새로고침: 못 보낸 걸 보내고 메모 · 일정을 다시 받는다
+  bool refreshing = false;
+
+  Future<void> refresh() async {
+    if (refreshing) return;
+    refreshing = true;
+    notifyListeners();
+    try {
+      await reconnect();
+    } finally {
+      refreshing = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> reconnect() async {
     if (_reconnecting) return;
     _reconnecting = true;
@@ -567,17 +582,37 @@ class SampleData extends ChangeNotifier {
     }
   }
 
+  /// 방금 체크해서 체크 모션을 보여 주는 중인 할 일. 잠깐 할 일 목록에 남았다가 빠진다
+  final Set<String> _leaving = {};
+  bool isLeaving(Note note) => _leaving.contains(note.id);
+
+  /// 체크 모션 길이: 체크 표시(0.2초) → 잠깐 보여 줌 → 줄이 접힘
+  static const checkLinger = Duration(milliseconds: 700);
+
+  /// 화면을 먼저 바꾸고(낙관적 업데이트) 서버에는 뒤에서 보낸다. 실패하면 쌓아 뒀다 다시 보낸다
   void toggle(Note note) {
     note.done = !note.done;
+    if (note.done) {
+      _leaving.add(note.id);
+      Timer(checkLinger, () {
+        if (_leaving.remove(note.id)) notifyListeners();
+      });
+    } else {
+      _leaving.remove(note.id);
+    }
     notifyListeners();
     _push(note);
   }
 
   /// 새 메모를 맨 위에 넣고 돌려준다. 빈 제목이면 null.
-  Note? addNote(String title) {
+  /// [id]는 폰 위젯에서 미리 정해 넣은 메모일 때만.
+  Note? addNote(String title, {String? id}) {
     final t = title.trim();
     if (t.isEmpty) return null;
-    final n = Note(id: usingRemote ? newId() : 'n${_nextId++}', title: t);
+    final n = Note(
+      id: id ?? (usingRemote ? newId() : 'n${_nextId++}'),
+      title: t,
+    );
     notes.insert(0, n);
     notifyListeners();
     _push(n);
@@ -638,7 +673,7 @@ class SampleData extends ChangeNotifier {
   /// 안 끝난 메모를 추천 순위 → 고정 → 나머지 순으로, 끝난 메모는 맨 뒤로
   List<Note> get sortedNotes {
     int score(Note n) {
-      if (n.done) return 1000;
+      if (n.done && !isLeaving(n)) return 1000;
       final r = rankOf(n);
       if (r != null) return r;
       return n.pinned ? 100 : 200;
@@ -647,8 +682,11 @@ class SampleData extends ChangeNotifier {
     return [...notes]..sort((a, b) => score(a).compareTo(score(b)));
   }
 
-  List<Note> get openNotes => sortedNotes.where((n) => !n.done).toList();
-  List<Note> get doneNotes => sortedNotes.where((n) => n.done).toList();
+  /// 안 끝난 할 일. 방금 체크한 건 접히는 모션이 끝날 때까지 제자리에 남는다
+  List<Note> get openNotes =>
+      sortedNotes.where((n) => !n.done || isLeaving(n)).toList();
+  List<Note> get doneNotes =>
+      sortedNotes.where((n) => n.done && !isLeaving(n)).toList();
 
   // ── 다가오는 것, AI 분석 ──────────────────────────
 

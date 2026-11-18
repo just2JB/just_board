@@ -20,6 +20,11 @@
                  the Android process has started. This theme is visible to the user
                  while the Flutter UI initializes. After that, this theme continues
                  to determine the Window background behind the Flutter UI. -->
+            <!-- 위젯이 justboard://add 같은 주소로 앱을 열 때 Flutter가 화면을 하나 더 쌓지 않게.
+                 주소는 home_widget으로 직접 받는다 (HomeWidgetSync.launches) -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false" />
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
@@ -38,6 +43,45 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/update_paths" />
         </provider>
+        <!-- 위젯 할 일 목록 줄 클릭을 받아 체크하거나 앱을 여는 보이지 않는 화면 -->
+        <activity
+            android:name=".WidgetActionActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=".widgetaction"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- 위젯의 + 로 뜨는 메모 입력창. 앱 화면을 띄우지 않고 최근 앱에도 안 남는다 -->
+        <activity
+            android:name=".QuickMemoActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=".quickmemo"
+            android:theme="@style/QuickMemoTheme" />
+        <!-- 홈 화면 위젯: 오늘 일정 · 할 일 (kotlin/.../TodayWidgetProvider.kt) -->
+        <receiver
+            android:name=".TodayWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_today_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_info" />
+        </receiver>
+        <!-- 홈 화면 달력 위젯 (kotlin/.../MonthWidgetProvider.kt) -->
+        <receiver
+            android:name=".MonthWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_month_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_month_info" />
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

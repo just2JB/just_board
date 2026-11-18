@@ -220,6 +220,7 @@ class _TitleBar extends StatelessWidget {
               ),
             ),
           ),
+          const _RefreshButton(),
           ValueListenableBuilder(
             valueListenable: ThemeModeController.instance,
             builder: (context, mode, _) => _BarButton(
@@ -269,6 +270,34 @@ class _BarButton extends StatelessWidget {
       onPressed: onTap,
     );
   }
+}
+
+/// 새로고침 (F5). 받는 동안은 작은 원이 돈다
+class _RefreshButton extends StatelessWidget {
+  const _RefreshButton();
+
+  @override
+  Widget build(BuildContext context) => live((context) {
+    final data = SampleData.instance;
+    if (!data.refreshing) {
+      return _BarButton(
+        icon: Icons.refresh,
+        tooltip: '새로고침 (F5)',
+        onTap: data.refresh,
+      );
+    }
+    return const SizedBox(
+      width: 40,
+      height: 40,
+      child: Center(
+        child: SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(strokeWidth: 1.5),
+        ),
+      ),
+    );
+  });
 }
 
 /// AI 일정 분석 결과. 떠 있는 분석 버튼에 마우스를 올리면 보인다.
