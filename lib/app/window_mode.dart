@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
+
+import '../common/widget_palette.dart';
 
 /// 창 하나를 위젯(S, M, L)과 대시보드로 바꿔 가며 쓴다.
 /// 창을 두 개 띄우는 것보다 메모리를 훨씬 덜 쓴다.
@@ -7,12 +10,17 @@ enum ViewMode {
   widgetS(Size(220, 76)),
   widgetM(Size(260, 276)),
   widgetL(Size(320, 650)),
+
+  /// 달력 위젯: 왼쪽에 날마다 일정이 보이는 큰 달력, 오른쪽에 고른 날 일정과 메모
+  widgetCal(Size(900, 650)),
   dashboard(Size(1100, 720));
 
   const ViewMode(this.size);
   final Size size;
 
   bool get isWidget => this != ViewMode.dashboard;
+
+  bool get isCalendar => this == ViewMode.widgetCal;
 
   /// 끌어서 바꾼 위젯 크기에 맞는 내용 단계. 높이로 정한다
   static ViewMode tierFor(Size size) => size.height < 140
@@ -24,7 +32,7 @@ enum ViewMode {
 
 /// 위젯 창을 끌어서 바꿀 수 있는 범위
 const widgetMinSize = Size(200, 76);
-const widgetMaxSize = Size(640, 1000);
+const widgetMaxSize = Size(1400, 1000);
 
 class WindowModeController extends ValueNotifier<ViewMode> with WindowListener {
   WindowModeController._() : super(ViewMode.widgetM);
@@ -32,6 +40,72 @@ class WindowModeController extends ValueNotifier<ViewMode> with WindowListener {
 
   ViewMode _lastWidget = ViewMode.widgetM;
   Rect? _lastWidgetBounds;
+
+  /// 위젯 배경 투명도 (0~100%). 0이면 불투명, 100이면 배경 없이 글자만.
+  /// 폰 홈 화면 위젯의 배경 투명도와 같은 뜻이다
+  final transparency = ValueNotifier<int>(defaultTransparency);
+  static const defaultTransparency = 0;
+  static const _transparencyKey = 'widget_transparency';
+
+  Future<void> loadTransparency() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      transparency.value = (p.getInt(_transparencyKey) ?? defaultTransparency)
+          .clamp(0, 100);
+    } catch (_) {}
+  }
+
+  /// 바꾸면 바로 그리고, 저장은 뒤에서
+  void setTransparency(int percent) {
+    final v = percent.clamp(0, 100);
+    if (v == transparency.value) return;
+    transparency.value = v;
+    SharedPreferences.getInstance()
+        .then((p) => p.setInt(_transparencyKey, v))
+        .catchError((_) => false);
+  }
+
+  /// 위젯 배경색 · 포인트 색 (#RRGGBB). 폰 위젯과 같은 목록에서 고른다
+  final background = ValueNotifier<String>(WidgetPalette.backgrounds.first);
+  final accent = ValueNotifier<String>(WidgetPalette.accents.first);
+  static const _bgKey = 'widget_bg_color';
+  static const _accentKey = 'widget_accent';
+
+  Future<void> loadLook() async {
+    await loadTransparency();
+    try {
+      final p = await SharedPreferences.getInstance();
+      final bg = p.getString(_bgKey);
+      final ac = p.getString(_accentKey);
+      if (bg != null && WidgetPalette.backgrounds.contains(bg)) {
+        background.value = bg;
+      }
+      if (ac != null && WidgetPalette.accents.contains(ac)) accent.value = ac;
+    } catch (_) {}
+  }
+
+  void setColors({String? background, String? accent}) {
+    if (background != null) this.background.value = background;
+    if (accent != null) this.accent.value = accent;
+    SharedPreferences.getInstance()
+        .then((p) async {
+          if (background != null) await p.setString(_bgKey, background);
+          if (accent != null) await p.setString(_accentKey, accent);
+          return true;
+        })
+        .catchError((_) => false);
+  }
+
+  /// 위젯 꾸미기 창을 열어 달라는 요청. 앱 화면(_Shell)이 듣고 띄운다.
+  /// 위젯 창은 작아서 대시보드로 넓힌 다음 띄운다
+  final customizeRequests = ValueNotifier<int>(0);
+
+  Future<void> openCustomize() => _enqueue(() async {
+    if (!await windowManager.isVisible()) await windowManager.show();
+    if (value.isWidget) await _setMode(ViewMode.dashboard);
+    await windowManager.focus();
+    customizeRequests.value++;
+  });
 
   /// 지금 위젯 창 크기. 가장자리를 끌면 따라 바뀐다
   final widgetSize = ValueNotifier<Size>(ViewMode.widgetM.size);

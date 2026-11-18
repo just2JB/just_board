@@ -18,6 +18,7 @@ Future<void> main() async {
   // 폰에는 창과 트레이가 없다
   if (isDesktop) {
     await windowManager.ensureInitialized();
+    await WindowModeController.instance.loadLook();
     await WindowModeController.instance.applyInitial();
     await AppTray().init();
     // 이미 켜져 있는데 또 실행하면 새 창 대신 여기로 신호가 온다 (windows/runner)
