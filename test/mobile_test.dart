@@ -117,4 +117,14 @@ void main() {
     expect(find.text('보내기 실패'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('폰: 위젯 버튼으로 투명도 · 색 설정을 연다 (좁은 폰에서도 안 넘침)', (tester) async {
+    await pumpPhone(tester, width: 360);
+    await tester.tap(find.byTooltip('홈 화면 위젯'));
+    await tester.pumpAndSettle();
+    expect(find.text('배경 투명도'), findsOneWidget);
+    expect(find.byKey(const ValueKey('widget-transparency')), findsOneWidget);
+    expect(find.byKey(const ValueKey('widget-color-#1E4FA8')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

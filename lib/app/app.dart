@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../dashboard/dashboard_page.dart';
+import '../data/sample_data.dart';
 import '../mobile/mobile_home.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
@@ -111,6 +112,10 @@ class _ShellState extends State<_Shell> with WindowListener {
             _window.setMode(ViewMode.widgetCal),
         const SingleActivator(LogicalKeyboardKey.keyD, control: true):
             _window.toggleDashboard,
+        const SingleActivator(LogicalKeyboardKey.f5):
+            SampleData.instance.refresh,
+        const SingleActivator(LogicalKeyboardKey.keyR, control: true):
+            SampleData.instance.refresh,
         const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
           if (_window.value == ViewMode.dashboard) showSearchDialog(context);
         },

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../common/dash_card.dart';
@@ -15,6 +17,7 @@ import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_mode.dart';
 import '../theme/tokens.dart';
+import 'home_widget_sync.dart';
 
 /// 폰 화면: 아래 탭 3개(오늘 · 캘린더 · 메모) + 오른쪽 아래 추가 버튼.
 /// 카드 안 줄(일정, 메모, 달력)은 노트북 대시보드 것을 그대로 쓴다.
@@ -27,6 +30,52 @@ class MobileHome extends StatefulWidget {
 
 class _MobileHomeState extends State<MobileHome> {
   int _tab = 0;
+  StreamSubscription<Uri?>? _widgetTaps;
+
+  @override
+  void initState() {
+    super.initState();
+    // 달력 위젯의 + 버튼: 앱을 열면서 바로 추가 창을 띄운다
+    _widgetTaps = HomeWidgetSync.launches().listen(_fromWidget);
+  }
+
+  @override
+  void dispose() {
+    _widgetTaps?.cancel();
+    super.dispose();
+  }
+
+  void _fromWidget(Uri? uri) {
+    if (uri?.host == 'open') return _openFromWidget(uri!.queryParameters['id']);
+    if (uri?.host != 'add' || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !SampleData.instance.needsLogin) _showAddSheet(context);
+    });
+  }
+
+  /// 위젯에서 할 일 글자를 눌렀을 때: 그 메모를 연다.
+  /// 앱이 막 켜졌으면 메모를 다 받을 때까지(최대 10초) 기다렸다가 연다
+  void _openFromWidget(String? id) {
+    if (id == null) return;
+    final data = SampleData.instance;
+    void tryOpen() {
+      final note = data.noteById(id);
+      if (note == null || !mounted) return;
+      data.removeListener(tryOpen);
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      openNote(context, note);
+    }
+
+    if (data.noteById(id) != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => tryOpen());
+      return;
+    }
+    data.addListener(tryOpen);
+    Future.delayed(
+      const Duration(seconds: 10),
+      () => data.removeListener(tryOpen),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => live(_build);
@@ -66,6 +115,11 @@ class _MobileHomeState extends State<MobileHome> {
               },
             ),
           IconButton(
+            icon: Icon(Icons.widgets_outlined, color: c.textMuted),
+            tooltip: '홈 화면 위젯',
+            onPressed: () => _showWidgetSheet(context),
+          ),
+          IconButton(
             icon: Icon(Icons.search, color: c.textMuted),
             tooltip: '검색',
             onPressed: () => showSearchDialog(context),
@@ -80,13 +134,19 @@ class _MobileHomeState extends State<MobileHome> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          _TodayTab(onMoreNotes: () => setState(() => _tab = 2)),
-          const _CalendarTab(),
-          const _MemoTab(),
-        ],
+      // 아래로 당기면 새로고침 (메모 · 일정 다시 받기). 위젯도 같이 바뀐다
+      body: RefreshIndicator(
+        color: c.accent,
+        backgroundColor: c.card,
+        onRefresh: data.refresh,
+        child: IndexedStack(
+          index: _tab,
+          children: [
+            _TodayTab(onMoreNotes: () => setState(() => _tab = 2)),
+            const _CalendarTab(),
+            const _MemoTab(),
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: c.accent,
@@ -411,6 +471,139 @@ Widget _editable(BuildContext context, CalendarEvent e, Widget child) {
     onTap: () => showEventEditDialog(context, e),
     child: SizedBox(width: double.infinity, child: child),
   );
+}
+
+/// 홈 화면 위젯 설정: 배경 투명도. 손을 떼면 위젯에 바로 반영된다
+Future<void> _showWidgetSheet(BuildContext context) {
+  final c = context.colors;
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: c.card,
+    showDragHandle: true,
+    builder: (context) => const Padding(
+      padding: EdgeInsets.fromLTRB(JbSpace.l, 0, JbSpace.l, JbSpace.l),
+      child: _WidgetSettings(),
+    ),
+  );
+}
+
+class _WidgetSettings extends StatefulWidget {
+  const _WidgetSettings();
+
+  @override
+  State<_WidgetSettings> createState() => _WidgetSettingsState();
+}
+
+class _WidgetSettingsState extends State<_WidgetSettings> {
+  double? _value;
+  String _bg = HomeWidgetSync.backgrounds.first;
+  String _accent = HomeWidgetSync.accents.first;
+
+  @override
+  void initState() {
+    super.initState();
+    HomeWidgetSync.transparency().then((v) {
+      if (mounted) setState(() => _value = v.toDouble());
+    });
+    HomeWidgetSync.colors().then((c) {
+      if (!mounted) return;
+      setState(() {
+        _bg = c.$1;
+        _accent = c.$2;
+      });
+    });
+  }
+
+  /// 색 동그라미 한 줄. 누르면 위젯에 바로 반영된다
+  Widget _swatches(
+    String label,
+    List<String> colors,
+    String selected,
+    ValueChanged<String> onPick,
+  ) {
+    final c = context.colors;
+    // 색이 많아도 화면 밖으로 넘치지 않게 줄을 바꾼다
+    return Padding(
+      padding: const EdgeInsets.only(top: JbSpace.m),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: JbText.body.copyWith(color: c.text)),
+          const SizedBox(height: JbSpace.s),
+          Wrap(
+            spacing: JbSpace.s,
+            runSpacing: JbSpace.s,
+            children: [
+              for (final hex in colors)
+                GestureDetector(
+                  key: ValueKey('widget-color-$hex'),
+                  onTap: () => onPick(hex),
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: Color(
+                        int.parse('FF${hex.substring(1)}', radix: 16),
+                      ),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: hex == selected ? c.text : c.divider,
+                        width: hex == selected ? 2 : 1,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final value = _value ?? HomeWidgetSync.defaultTransparency.toDouble();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('홈 화면 위젯', style: JbText.cardTitle.copyWith(color: c.text)),
+        const SizedBox(height: JbSpace.m),
+        Row(
+          children: [
+            Text('배경 투명도', style: JbText.body.copyWith(color: c.text)),
+            const Spacer(),
+            Text(
+              '${value.round()}%',
+              style: JbText.body.copyWith(color: c.accent),
+            ),
+          ],
+        ),
+        Slider(
+          key: const ValueKey('widget-transparency'),
+          value: value,
+          max: 100,
+          divisions: 20,
+          activeColor: c.accent,
+          onChanged: (v) => setState(() => _value = v),
+          onChangeEnd: (v) => HomeWidgetSync.setTransparency(v.round()),
+        ),
+        Text(
+          '0%면 불투명, 100%면 배경 없이 글자만 보여',
+          style: JbText.caption.copyWith(color: c.textMuted),
+        ),
+        _swatches('배경색', HomeWidgetSync.backgrounds, _bg, (hex) {
+          setState(() => _bg = hex);
+          HomeWidgetSync.setColors(background: hex);
+        }),
+        _swatches('포인트 색', HomeWidgetSync.accents, _accent, (hex) {
+          setState(() => _accent = hex);
+          HomeWidgetSync.setColors(accent: hex);
+        }),
+      ],
+    );
+  }
 }
 
 /// 앱 바의 동기화 표시: 구름 + "오프라인 · 3"처럼 못 보낸 개수

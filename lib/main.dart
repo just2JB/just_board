@@ -11,6 +11,7 @@ import 'app/updater.dart';
 import 'app/window_mode.dart';
 import 'data/remote.dart';
 import 'data/sample_data.dart';
+import 'mobile/home_widget_sync.dart';
 import 'theme/theme_mode.dart';
 
 Future<void> main() async {
@@ -36,7 +37,9 @@ Future<void> main() async {
   await ThemeModeController.instance.load();
   SampleData.instance.startClock();
   runApp(const JustBoardApp());
-  unawaited(SampleData.instance.start());
+  // 폰 홈 화면 위젯에 오늘 일정 · 할 일을 넘긴다 (안드로이드만).
+  // 데이터를 다 받은 다음에 켜야 위젯에서 체크한 할 일을 찾을 수 있다
+  unawaited(SampleData.instance.start().whenComplete(HomeWidgetSync.start));
   // 새 버전이 있으면 받아서 바꾼다 (release.ps1로 만든 앱만)
   unawaited(Updater.checkOnLaunch());
 }
