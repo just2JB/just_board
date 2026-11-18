@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 보라 책갈피 아이콘 (108dp 적응형 캔버스, 배경 없음). 가운데 점은 뚫려 있음 -->
+<!-- 흰 jb 로고 (108dp 적응형 캔버스, 바탕은 ic_launcher_background의 검정). j와 b가 기둥 하나를 같이 쓴다 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#6D4BC3" android:fillType="evenOdd" android:pathData="M38,24h32v58l-16,-12l-16,12zM54,38a6,6 0 1,0 0.001,0z"/>
+    <!-- 기둥 + 아래 j 꼬리 (b 몸통과 같은 반지름) -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5.76" android:strokeLineCap="round"
+        android:pathData="M54,26.64 L54,61.2 A10.08,10.08 0 0,1 33.84,61.2"/>
+    <!-- b 몸통 -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5.76"
+        android:pathData="M54,51.12 a10.08,10.08 0 1,0 20.16,0 a10.08,10.08 0 1,0 -20.16,0"/>
 </vector>

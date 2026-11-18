@@ -22,24 +22,25 @@ class JbColors extends ThemeExtension<JbColors> {
   final Color accent;
   final Color warning;
 
+  // 흑백 테마: 색 대신 밝기 차이만 쓴다. 회색은 푸른 기 없는 중성 회색.
+  // 강조(accent)는 다크에서 흰색, 라이트에서 검정. 주황 경고색만 예외로 남긴다
   static const dark = JbColors(
-    background: Color(0xFF0B0B0C),
-    card: Color(0xFF151517),
-    divider: Color(0xFF26262A),
-    text: Color(0xFFF2F2F2),
-    textMuted: Color(0xFF8A8A90),
-    accent: Color(0xFFA78BFA), // 메타몽 퍼플
+    background: Color(0xFF0A0A0A),
+    card: Color(0xFF151515),
+    divider: Color(0xFF282828),
+    text: Color(0xFFEDEDED),
+    textMuted: Color(0xFF8C8C8C),
+    accent: Color(0xFFFFFFFF),
     warning: Color(0xFFFF5A1F),
   );
 
-  // 밝은 배경에서는 같은 퍼플이 흐려 보여서 한 톤 진하게
   static const light = JbColors(
-    background: Color(0xFFFAFAFA),
+    background: Color(0xFFF7F7F7),
     card: Color(0xFFFFFFFF),
-    divider: Color(0xFFE6E6E8),
-    text: Color(0xFF111113),
-    textMuted: Color(0xFF6B6B72),
-    accent: Color(0xFF7C5CE0),
+    divider: Color(0xFFE3E3E3),
+    text: Color(0xFF141414),
+    textMuted: Color(0xFF6E6E6E),
+    accent: Color(0xFF000000),
     warning: Color(0xFFE04A12),
   );
 

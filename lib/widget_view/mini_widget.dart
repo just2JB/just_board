@@ -262,7 +262,7 @@ class _QuickMemoState extends State<_QuickMemo> {
   );
 }
 
-/// L 위젯 맨 아래 이번 달 달력. 일정 있는 날은 점, D-day는 보라 점.
+/// L 위젯 맨 아래 이번 달 달력. 일정 있는 날은 점, D-day는 강조색 점.
 /// 보기만 한다 (누르면 창이 끌리니까)
 class _MiniMonth extends StatelessWidget {
   const _MiniMonth({required this.data});

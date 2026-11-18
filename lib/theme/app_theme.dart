@@ -26,19 +26,35 @@ abstract final class JbText {
 
 ThemeData buildTheme(Brightness brightness) {
   final c = brightness == Brightness.dark ? JbColors.dark : JbColors.light;
+  // 머티리얼 기본 색은 보라 계열이라, 달력 고르기·스위치·글 선택 같은 기본 위젯도
+  // 흑백으로 보이게 무채색 팔레트에서 시작한다
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: const Color(0xFF808080),
+        brightness: brightness,
+        dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
+      ).copyWith(
+        primary: c.accent,
+        onPrimary: c.background,
+        surface: c.card,
+        onSurface: c.text,
+        onSurfaceVariant: c.textMuted,
+        outline: c.divider,
+        error: c.warning,
+      );
   final base = ThemeData(
     brightness: brightness,
+    colorScheme: scheme,
     fontFamily: 'Pretendard',
     useMaterial3: true,
   );
 
   return base.copyWith(
     scaffoldBackgroundColor: c.background,
-    colorScheme: base.colorScheme.copyWith(
-      primary: c.accent,
-      surface: c.card,
-      onSurface: c.text,
-      error: c.warning,
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: c.accent,
+      selectionColor: c.text.withValues(alpha: 0.25),
+      selectionHandleColor: c.accent,
     ),
     dividerColor: c.divider,
     textTheme: base.textTheme.apply(bodyColor: c.text, displayColor: c.text),

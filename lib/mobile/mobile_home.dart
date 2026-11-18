@@ -13,6 +13,7 @@ import '../data/models.dart';
 import '../data/sample_data.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
+import '../theme/theme_mode.dart';
 import '../theme/tokens.dart';
 
 /// 폰 화면: 아래 탭 3개(오늘 · 캘린더 · 메모) + 오른쪽 아래 추가 버튼.
@@ -68,6 +69,14 @@ class _MobileHomeState extends State<MobileHome> {
             icon: Icon(Icons.search, color: c.textMuted),
             tooltip: '검색',
             onPressed: () => showSearchDialog(context),
+          ),
+          ValueListenableBuilder(
+            valueListenable: ThemeModeController.instance,
+            builder: (context, mode, _) => IconButton(
+              icon: Icon(ThemeModeController.iconOf(mode), color: c.textMuted),
+              tooltip: ThemeModeController.labelOf(mode),
+              onPressed: ThemeModeController.instance.cycle,
+            ),
           ),
         ],
       ),

@@ -39,8 +39,9 @@ class _NoteDetailState extends State<NoteDetail> {
     super.initState();
     _body = MarkdownEditingController(
       text: widget.note.body,
-      accent: const Color(0xFFA78BFA),
-      muted: const Color(0xFF8A8A90),
+      // 실제 색은 didChangeDependencies에서 테마 값으로 바뀐다
+      accent: JbColors.dark.accent,
+      muted: JbColors.dark.textMuted,
     );
     // 새 메모처럼 내용이 비어 있으면 바로 쓸 수 있게
     if (!widget.note.hasBody) {

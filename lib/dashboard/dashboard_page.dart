@@ -12,6 +12,7 @@ import '../data/models.dart';
 import '../data/sample_data.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
+import '../theme/theme_mode.dart';
 import '../theme/tokens.dart';
 import 'availability_view.dart';
 import 'event_edit.dart';
@@ -218,6 +219,14 @@ class _TitleBar extends StatelessWidget {
               ),
             ),
           ),
+          ValueListenableBuilder(
+            valueListenable: ThemeModeController.instance,
+            builder: (context, mode, _) => _BarButton(
+              icon: ThemeModeController.iconOf(mode),
+              tooltip: ThemeModeController.labelOf(mode),
+              onTap: ThemeModeController.instance.cycle,
+            ),
+          ),
           if (isDesktop) ...[
             _BarButton(
               icon: Icons.picture_in_picture_alt_outlined,
@@ -262,7 +271,7 @@ class _BarButton extends StatelessWidget {
 }
 
 /// AI 일정 분석 결과. 떠 있는 분석 버튼에 마우스를 올리면 보인다.
-/// 다른 카드와 같은 바탕에 왼쪽 보라 줄 하나만.
+/// 다른 카드와 같은 바탕에 왼쪽 강조색 줄 하나만.
 class _AnalysisCard extends StatelessWidget {
   const _AnalysisCard();
 
@@ -503,7 +512,7 @@ class _PriorityChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final done = note?.done ?? false;
-    // 테두리 없는 한 줄 글: 번호만 보라, 이유는 흐리게
+    // 테두리 없는 한 줄 글: 번호만 강조색, 이유는 흐리게
     return Text.rich(
       TextSpan(
         style: JbText.caption.copyWith(
@@ -675,7 +684,7 @@ class _NavButton extends StatelessWidget {
   }
 }
 
-/// 일정 한 줄. 수업은 왼쪽 세로줄 + 강의실, 다음 일정은 보라 점.
+/// 일정 한 줄. 수업은 왼쪽 세로줄 + 강의실, 다음 일정은 강조색 점.
 class EventRow extends StatelessWidget {
   const EventRow({
     super.key,
