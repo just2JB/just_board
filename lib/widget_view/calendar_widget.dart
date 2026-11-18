@@ -8,6 +8,7 @@ import '../common/note_row.dart';
 import '../common/swipe_nav.dart';
 import '../common/widget_palette.dart';
 import '../dashboard/dashboard_page.dart' show EventRow;
+import '../dashboard/quick_add.dart';
 import '../data/models.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
@@ -363,7 +364,8 @@ class _DayNumber extends StatelessWidget {
   }
 }
 
-/// 칸 안의 일정 칩: 색 바탕 + 제목 (넘치면 잘림)
+/// 칸 안의 일정 칩: 옅은 색 바탕 + 왼쪽 색 줄 + 제목 (넘치면 잘림).
+/// 글자는 고른 포인트 색과 상관없이 늘 위젯 글자색(밝은색)이다
 class _EventChip extends StatelessWidget {
   const _EventChip({required this.event});
 
@@ -382,11 +384,12 @@ class _EventChip extends StatelessWidget {
     final color = colorOf(c, event);
     return Container(
       height: _CellState.chipH,
-      padding: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.only(left: 3, right: 3),
       alignment: Alignment.centerLeft,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.85),
+        color: color.withValues(alpha: 0.22),
         borderRadius: BorderRadius.circular(3),
+        border: Border(left: BorderSide(color: color, width: 2)),
       ),
       child: Text(
         event.title,
@@ -396,8 +399,7 @@ class _EventChip extends StatelessWidget {
         style: JbText.caption.copyWith(
           fontSize: 10,
           height: 1.2,
-          // 흰색 · 연한 하늘색 포인트면 글자를 어둡게
-          color: WidgetPalette.onColor(color),
+          color: c.text,
         ),
       ),
     );
@@ -448,6 +450,12 @@ class _SidePane extends StatelessWidget {
               ],
             ),
           ),
+          // 고른 날에 일정 넣기 (대시보드와 같은 칸, 말로 추가도 된다)
+          if (data.canAddEvent)
+            const Padding(
+              padding: EdgeInsets.only(top: JbSpace.s),
+              child: QuickAdd(key: ValueKey('widget-quick-add')),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: JbSpace.m),
             child: Divider(height: 1, color: c.divider),
