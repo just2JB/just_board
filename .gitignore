@@ -46,3 +46,6 @@ app.*.map.json
 
 # 키가 들어가는 로컬 설정 (env.example.json을 복사해서 씀)
 env.local.json
+
+# 새 버전 올리기용 service_role 키 (release.ps1)
+release.local.json

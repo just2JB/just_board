@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 import 'app/app.dart';
 import 'app/platform.dart';
 import 'app/tray.dart';
+import 'app/updater.dart';
 import 'app/window_mode.dart';
 import 'data/remote.dart';
 import 'data/sample_data.dart';
@@ -32,4 +33,6 @@ Future<void> main() async {
   SampleData.instance.startClock();
   runApp(const JustBoardApp());
   unawaited(SampleData.instance.start());
+  // 새 버전이 있으면 받아서 바꾼다 (release.ps1로 만든 앱만)
+  unawaited(Updater.checkOnLaunch());
 }

@@ -8,65 +8,33 @@ import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
-/// 말로 일정 추가. Enter로 해석 → 확인 줄이 뜨면 한 번 더 Enter로 캘린더에 넣는다.
-/// 문장을 고치면 확인은 사라지고, Esc는 취소.
-/// 옆 버튼으로 칸을 직접 채울 수도 있고, 제미나이가 실패하면 문장에서 찾은
-/// 날짜·시각·장소로 칸을 미리 채워 둔다. 확인하고 고쳐서 등록하면 된다.
+/// 일정 추가. 버튼을 누르면 칸(제목·날짜·시각·장소)이 열리고, Enter로 캘린더에 넣는다.
+/// Esc나 취소로 닫는다. [startOpen]이면 처음부터 칸을 연 채로 뜬다 (폰 추가 시트).
 class QuickAdd extends StatefulWidget {
-  const QuickAdd({super.key});
+  const QuickAdd({super.key, this.startOpen = false});
+
+  final bool startOpen;
 
   @override
   State<QuickAdd> createState() => _QuickAddState();
 }
 
 class _QuickAddState extends State<QuickAdd> {
-  final _controller = TextEditingController();
-  final _focus = FocusNode();
-  CalendarEvent? _pending;
-  String _pendingText = '';
   String? _error;
   String? _done;
   bool _busy = false;
 
-  /// 직접 입력 칸. null이면 닫혀 있다.
+  /// 입력 칸. null이면 닫혀 있다.
   EventDraft? _draft;
 
-  /// 칸을 새 값으로 다시 채울 때마다 올린다
+  /// 칸을 새 값으로 다시 열 때마다 올린다
   int _draftKey = 0;
 
   @override
-  void dispose() {
-    _controller.dispose();
-    _focus.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    if (widget.startOpen) _draft = _blank(DateTime.now());
   }
-
-  Future<void> _submit() async {
-    final text = _controller.text.trim();
-    if (_busy || text.isEmpty) return;
-    // 문장을 그대로 두고 Enter면 확인, 고쳤으면 다시 해석
-    if (_pending != null && _controller.text == _pendingText) return _confirm();
-    setState(() {
-      _busy = true;
-      _pending = null;
-      _error = null;
-      _done = null;
-      _draft = null;
-    });
-    try {
-      _pending = await SampleData.instance.parseEvent(text);
-      _pendingText = _controller.text;
-    } catch (e) {
-      // 제미나이가 안 되면 문장에서 찾은 걸로 칸을 채워 둔다
-      _error = '$e 찾은 내용으로 칸을 채워 놨어. 확인하고 등록해줘.';
-      _openDraft(guessEvent(text, DateTime.now()));
-    }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (_draft == null) _focus.requestFocus();
-  }
-
-  Future<void> _confirm() => _add(_pending!);
 
   Future<bool> _add(CalendarEvent e) async {
     setState(() {
@@ -78,36 +46,25 @@ class _QuickAddState extends State<QuickAdd> {
       await SampleData.instance.addEvent(e);
       SampleData.instance.selectDay(e.start);
       _done = '추가했어: ${e.title}';
-      _pending = null;
       _draft = null;
-      _controller.clear();
       ok = true;
     } catch (err) {
       _error = '캘린더에 못 넣었어: $err';
     }
     if (!mounted) return ok;
     setState(() => _busy = false);
-    if (ok) _focus.requestFocus();
     return ok;
   }
 
-  void _openDraft(EventDraft d) {
-    _draft = d;
-    _draftKey++;
-  }
-
-  /// 빈 칸으로 열기. 입력창에 문장이 있으면 그걸로 어림잡아 채운다.
-  void _toggleManual() => setState(() {
+  void _toggle() => setState(() {
+    _error = null;
+    _done = null;
     if (_draft != null) {
       _draft = null;
       return;
     }
-    final text = _controller.text.trim();
-    final now = DateTime.now();
-    _pending = null;
-    _error = null;
-    _done = null;
-    _openDraft(text.isEmpty ? _blank(now) : guessEvent(text, now));
+    _draft = _blank(DateTime.now());
+    _draftKey++;
   });
 
   /// 빈 칸: 보고 있는 날, 오늘이면 다음 정각 / 다른 날이면 10시
@@ -118,14 +75,7 @@ class _QuickAddState extends State<QuickAdd> {
     return EventDraft(title: '', date: day, start: start);
   }
 
-  /// 확인 줄에서 "고치기": 제미나이가 읽은 걸 칸으로 옮긴다
-  void _editPending() => setState(() {
-    _openDraft(draftFromEvent(_pending!));
-    _pending = null;
-  });
-
   void _cancel() => setState(() {
-    _pending = null;
     _error = null;
     _draft = null;
   });
@@ -133,7 +83,6 @@ class _QuickAddState extends State<QuickAdd> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final pending = _pending;
     final draft = _draft;
 
     return Padding(
@@ -141,56 +90,28 @@ class _QuickAddState extends State<QuickAdd> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape): _cancel,
-            },
-            // 메모 입력칸과 같은 모양 (높이 고정, 앞 아이콘 없음).
-            // 앞 아이콘을 붙였을 때 한글 조합 중 글자가 밀려서 맞췄다.
-            child: Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 32,
-                    child: TextField(
-                      controller: _controller,
-                      focusNode: _focus,
-                      readOnly: _busy,
-                      style: JbText.body,
-                      cursorColor: c.accent,
-                      onSubmitted: (_) => _submit(),
-                      decoration: _boxDecoration(
-                        c,
-                        '✦ 말로 일정 추가 · 내일 3시 동아리 회의',
-                      ),
-                    ),
+          if (draft == null)
+            SizedBox(
+              height: 32,
+              child: OutlinedButton.icon(
+                key: const ValueKey('quick-add-manual'),
+                onPressed: _busy ? null : _toggle,
+                icon: Icon(Icons.add, size: 16, color: c.textMuted),
+                label: Text(
+                  '일정 추가',
+                  style: JbText.caption.copyWith(color: c.textMuted),
+                ),
+                style: OutlinedButton.styleFrom(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: JbSpace.s),
+                  side: BorderSide(color: c.divider),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(JbRadius.button),
                   ),
                 ),
-                const SizedBox(width: JbSpace.xs),
-                SizedBox(
-                  width: 32,
-                  height: 32,
-                  child: IconButton(
-                    key: const ValueKey('quick-add-manual'),
-                    tooltip: draft == null ? '직접 입력' : '직접 입력 닫기',
-                    padding: EdgeInsets.zero,
-                    onPressed: _busy ? null : _toggleManual,
-                    icon: Icon(
-                      Icons.edit_calendar_outlined,
-                      size: 16,
-                      color: draft == null ? c.textMuted : c.accent,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_busy && pending == null && draft == null)
-            _Line('알아듣는 중…', color: c.textMuted),
-          if (pending != null)
-            _Confirm(event: pending, busy: _busy, onEdit: _editPending),
-          if (_error != null) _Line(_error!, color: c.warning),
-          if (draft != null)
+              ),
+            )
+          else
             EventForm(
               key: ValueKey('quick-add-form-$_draftKey'),
               initial: draft,
@@ -198,7 +119,8 @@ class _QuickAddState extends State<QuickAdd> {
               onAdd: _add,
               onCancel: _cancel,
             ),
-          if (_done != null && pending == null && _error == null)
+          if (_error != null) _Line(_error!, color: c.warning),
+          if (_done != null && draft == null && _error == null)
             _Line(_done!, color: c.textMuted),
         ],
       ),
@@ -529,83 +451,4 @@ class _Line extends StatelessWidget {
     padding: const EdgeInsets.only(top: JbSpace.xs),
     child: Text(text, style: JbText.caption.copyWith(color: color)),
   );
-}
-
-/// 넣기 전에 한 번 보여 주는 줄: 제목, 언제, 어디
-class _Confirm extends StatelessWidget {
-  const _Confirm({
-    required this.event,
-    required this.busy,
-    required this.onEdit,
-  });
-
-  final CalendarEvent event;
-  final bool busy;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      margin: const EdgeInsets.only(top: JbSpace.xs),
-      padding: const EdgeInsets.all(JbSpace.s),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(JbRadius.button),
-        border: Border.all(color: c.accent.withValues(alpha: 0.5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(event.title, style: JbText.body),
-          Text(
-            eventWhen(event),
-            style: JbText.caption.copyWith(color: c.textMuted),
-          ),
-          const SizedBox(height: JbSpace.xs),
-          Row(
-            children: [
-              Text(
-                busy ? '넣는 중…' : 'Enter 캘린더에 추가 · Esc 취소 · ',
-                style: JbText.caption.copyWith(color: c.accent, fontSize: 10.5),
-              ),
-              if (!busy)
-                GestureDetector(
-                  key: const ValueKey('quick-add-edit'),
-                  onTap: onEdit,
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: Text(
-                      '고치기',
-                      style: JbText.caption.copyWith(
-                        color: c.accent,
-                        fontSize: 10.5,
-                        decoration: TextDecoration.underline,
-                        decorationColor: c.accent,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 10.27 화 15:00–16:00 · 강남역 / 10.27 화 종일 / 10.27 화 – 10.29 목 종일
-String eventWhen(CalendarEvent e) {
-  final String when;
-  if (e.allDay) {
-    final last = e.end.subtract(const Duration(days: 1));
-    when = SampleData.dateOnly(last) == SampleData.dateOnly(e.start)
-        ? '${shortDate(e.start)} 종일'
-        : '${shortDate(e.start)} – ${shortDate(last)} 종일';
-  } else {
-    final sameDay = SampleData.dateOnly(e.end) == SampleData.dateOnly(e.start);
-    when =
-        '${shortDate(e.start)} ${hhmm(e.start)}–'
-        '${sameDay ? '' : '${shortDate(e.end)} '}${hhmm(e.end)}';
-  }
-  return e.location == null ? when : '$when · ${e.location}';
 }

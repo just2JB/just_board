@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 켤 때 받은 새 버전 APK를 설치 화면에 넘기는 곳 (lib/app/updater.dart) -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>

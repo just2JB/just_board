@@ -119,7 +119,7 @@ class SampleData extends ChangeNotifier {
 
   /// 앱에서 고칠 수 있는 일정: 구글 캘린더에 있는 것만 (시간표에서만 온 수업은 안 됨)
   bool canEdit(CalendarEvent e) =>
-      canQuickAdd && e.id != null && _google.any((g) => g.id == e.id);
+      canAddEvent && e.id != null && _google.any((g) => g.id == e.id);
 
   /// 일정을 고친다. 화면에 먼저 바꾸고 구글에 보낸다.
   /// 인터넷이 없으면 들고 있다가 다시 연결되면 보내고, 구글이 거절하면 되돌린다.
@@ -183,10 +183,8 @@ class SampleData extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 말로 일정 추가: 로그인 + 캘린더 연결이 둘 다 돼 있어야 쓴다
-  bool get canQuickAdd => usingRemote && GoogleCalendar.connected;
-
-  Future<CalendarEvent> parseEvent(String text) => Remote.parseEvent(text);
+  /// 앱에서 일정 넣기: 로그인 + 캘린더 연결이 둘 다 돼 있어야 쓴다
+  bool get canAddEvent => usingRemote && GoogleCalendar.connected;
 
   /// 일정 카드에서 보고 있는 날. 기본은 오늘.
   late DateTime selectedDay = today;

@@ -153,7 +153,6 @@ class _NotePage extends StatelessWidget {
 }
 
 /// 추가 버튼: 메모 한 줄, 또는 일정 추가 (구글 캘린더가 연결돼 있을 때).
-/// 일정은 말로 쓰거나 옆 버튼으로 칸을 직접 채운다
 Future<void> _showAddSheet(BuildContext context) {
   final c = context.colors;
   return showModalBottomSheet<void>(
@@ -199,7 +198,7 @@ class _AddSheetState extends State<_AddSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (data.canQuickAdd) ...[
+        if (data.canAddEvent) ...[
           SegmentedButton<bool>(
             segments: const [
               ButtonSegment(value: false, label: Text('메모')),
@@ -212,7 +211,7 @@ class _AddSheetState extends State<_AddSheet> {
           const SizedBox(height: JbSpace.m),
         ],
         if (_event)
-          const QuickAdd(key: ValueKey('quick-add'))
+          const QuickAdd(key: ValueKey('quick-add'), startOpen: true)
         else
           TextField(
             key: const ValueKey('add-note'),

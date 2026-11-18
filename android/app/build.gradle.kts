@@ -43,3 +43,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // 새 버전 APK를 설치 화면에 넘기는 FileProvider
+    implementation("androidx.core:core:1.13.1")
+}
