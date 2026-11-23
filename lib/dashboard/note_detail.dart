@@ -9,6 +9,7 @@ import '../data/models.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import '../common/ime_safe_text.dart';
 
 /// 대시보드 오른쪽 칸: 목록에서 고른 메모의 제목과 내용.
 /// 누를 필요 없이 바로 고친다. 마크다운은 쓰는 동안 그 자리에서 모양이 입혀진다.
@@ -26,7 +27,7 @@ class NoteDetail extends StatefulWidget {
 }
 
 class _NoteDetailState extends State<NoteDetail> {
-  late final _title = TextEditingController(text: widget.note.title);
+  late final _title = ImeSafeTextController(text: widget.note.title);
   late final MarkdownEditingController _body;
   final _titleFocus = FocusNode();
   final _bodyFocus = FocusNode();

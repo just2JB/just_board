@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import '../common/ime_safe_text.dart';
 
 /// 일정 추가. "일정 추가"를 누르면 칸(제목·날짜·시각·장소)이 열리고, Enter로 캘린더에 넣는다.
 /// 옆 마이크를 누르면 말로 추가: 들은 문장에서 날짜·시각·장소·제목을 찾아 같은 칸에 채워 둔다.
@@ -34,7 +35,7 @@ class _QuickAddState extends State<QuickAdd> {
   int _draftKey = 0;
 
   /// 말로 추가 문장 칸 (윈도우는 여기에 받아 적고, 폰은 들은 문장을 보여 준다)
-  final _sentence = TextEditingController();
+  final _sentence = ImeSafeTextController();
   final _sentenceFocus = FocusNode();
   bool _saying = false;
 
@@ -322,17 +323,17 @@ class EventForm extends StatefulWidget {
 }
 
 class EventFormState extends State<EventForm> {
-  late final _title = TextEditingController(text: widget.initial.title);
-  late final _date = TextEditingController(
+  late final _title = ImeSafeTextController(text: widget.initial.title);
+  late final _date = ImeSafeTextController(
     text: draftDateText(widget.initial.date),
   );
-  late final _start = TextEditingController(
+  late final _start = ImeSafeTextController(
     text: draftTimeText(widget.initial.start),
   );
-  late final _end = TextEditingController(
+  late final _end = ImeSafeTextController(
     text: draftTimeText(widget.initial.end),
   );
-  late final _place = TextEditingController(
+  late final _place = ImeSafeTextController(
     text: widget.initial.location ?? '',
   );
   late bool _allDay = widget.initial.allDay;

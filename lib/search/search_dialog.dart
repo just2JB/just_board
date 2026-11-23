@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../common/format.dart';
+import '../common/ime_safe_text.dart';
 import '../data/models.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
@@ -25,6 +26,13 @@ class _SearchDialog extends StatefulWidget {
 
 class _SearchDialogState extends State<_SearchDialog> {
   String _query = '';
+  final _controller = ImeSafeTextController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +57,7 @@ class _SearchDialogState extends State<_SearchDialog> {
             Padding(
               padding: const EdgeInsets.all(JbSpace.l),
               child: TextField(
+                controller: _controller,
                 autofocus: true,
                 style: JbText.body,
                 cursorColor: c.accent,

@@ -11,6 +11,7 @@ import '../common/widget_palette.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import '../common/ime_safe_text.dart';
 
 /// 바탕화면에 떠 있는 미니 위젯.
 /// 크기가 커져도 위쪽 순서(다음 일정 → 추천 순서대로 메모 → 메모 입력, D-day, 달력)는 그대로다.
@@ -374,7 +375,7 @@ class QuickMemo extends StatefulWidget {
 }
 
 class QuickMemoState extends State<QuickMemo> {
-  final _controller = TextEditingController();
+  final _controller = ImeSafeTextController();
 
   @override
   void dispose() {

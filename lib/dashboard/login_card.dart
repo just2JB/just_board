@@ -5,6 +5,7 @@ import '../common/dash_card.dart';
 import '../data/sample_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import '../common/ime_safe_text.dart';
 
 /// 처음 한 번만 보는 로그인. 로그인 상태는 노트북에 저장돼서 다음부터는 안 뜬다.
 /// 계정은 Supabase 대시보드에서 직접 만들고, 새 가입은 막아 둔다.
@@ -16,8 +17,8 @@ class LoginCard extends StatefulWidget {
 }
 
 class _LoginCardState extends State<LoginCard> {
-  final _email = TextEditingController();
-  final _password = TextEditingController();
+  final _email = ImeSafeTextController();
+  final _password = ImeSafeTextController();
   bool _busy = false;
   String? _error;
 

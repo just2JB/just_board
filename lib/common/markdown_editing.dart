@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'ime_safe_text.dart';
+
 /// 쓰는 그대로 마크다운 모양이 입혀지는 입력칸용 컨트롤러 (노션처럼).
 /// 기호(#, -, - [ ], >, **, ~~)는 쓰는 순간 숨기고 모양만 보인다.
 /// 글자 수는 원문과 똑같이 둔다: 숨긴 기호는 아주 작게, 바꾼 기호(•, ☐)는 같은 길이로.
 /// 줄 단위: # 제목, - 목록, 1. 숫자 목록, - [ ] 체크(끝나면 취소선), > 인용
 /// 글자 단위: **굵게**, *기울임*, ~~취소선~~, `코드`, 주소
-class MarkdownEditingController extends TextEditingController {
+class MarkdownEditingController extends ImeSafeTextController {
   MarkdownEditingController({
     super.text,
     required this.accent,
@@ -53,7 +55,10 @@ class MarkdownEditingController extends TextEditingController {
   // 클로드 입력창처럼: 목록에서 엔터 → 다음 줄에 기호를 잇고,
   // 빈 항목에서 엔터 → 목록 끝. 기호 바로 뒤에서 백스페이스 → 기호만 지운다.
   @override
-  set value(TextEditingValue next) => super.value = _listEdit(value, next);
+  set value(TextEditingValue next) => super.value = _listEdit(
+    value,
+    ImeSafeTextController.fixHangulCaret(next),
+  );
 
   static TextEditingValue _listEdit(TextEditingValue old, TextEditingValue v) {
     final composing = v.composing;
