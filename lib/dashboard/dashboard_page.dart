@@ -21,6 +21,7 @@ import 'login_card.dart';
 import 'month_calendar.dart';
 import 'note_detail.dart';
 import 'quick_add.dart';
+import '../common/ime_safe_text.dart';
 
 const _live = live;
 
@@ -851,7 +852,7 @@ class _NotesCard extends StatefulWidget {
 }
 
 class _NotesCardState extends State<_NotesCard> {
-  final _controller = TextEditingController();
+  final _controller = ImeSafeTextController();
   bool _showDone = false;
 
   @override
@@ -922,7 +923,7 @@ class _MemoPane extends StatefulWidget {
 }
 
 class _MemoPaneState extends State<_MemoPane> {
-  final _controller = TextEditingController();
+  final _controller = ImeSafeTextController();
   String? _selectedId;
   // 닫히는 동안에도 내용 칸을 그대로 보여 주려고 마지막에 고른 메모를 남겨 둔다
   String? _shownId;

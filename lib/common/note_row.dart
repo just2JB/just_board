@@ -9,6 +9,7 @@ import '../theme/tokens.dart';
 import 'link_card.dart';
 import 'links.dart';
 import 'markdown.dart';
+import 'ime_safe_text.dart';
 
 typedef NoteEdit = void Function({String? title, String? body});
 
@@ -326,7 +327,7 @@ class InlineEditor extends StatefulWidget {
 }
 
 class _InlineEditorState extends State<InlineEditor> {
-  late final _controller = TextEditingController(text: widget.initial);
+  late final _controller = ImeSafeTextController(text: widget.initial);
   final _focus = FocusNode();
   bool _finished = false;
 

@@ -18,6 +18,7 @@ import '../theme/app_theme.dart';
 import '../theme/theme_mode.dart';
 import '../theme/tokens.dart';
 import 'home_widget_sync.dart';
+import '../common/ime_safe_text.dart';
 
 /// 폰 화면: 아래 탭 3개(오늘 · 캘린더 · 메모) + 오른쪽 아래 추가 버튼.
 /// 카드 안 줄(일정, 메모, 달력)은 노트북 대시보드 것을 그대로 쓴다.
@@ -249,7 +250,7 @@ class _AddSheet extends StatefulWidget {
 }
 
 class _AddSheetState extends State<_AddSheet> {
-  final _controller = TextEditingController();
+  final _controller = ImeSafeTextController();
   bool _event = false;
 
   @override
