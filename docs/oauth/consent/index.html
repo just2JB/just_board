@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>just_board 연결 허락</title>
+  <style>
+    :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #f5f5f7; --card: #fff; --accent: #7c5cff; --warn: #c2410c; }
+    @media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --muted: #a1a1a6; --bg: #111; --card: #1c1c1e; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg);
+           font: 15px/1.6 Pretendard, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+    main { width: min(420px, 92vw); background: var(--card); border-radius: 16px; padding: 28px; box-shadow: 0 4px 24px #0000001a; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    p { margin: 8px 0; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .warn { color: var(--warn); font-weight: 600; }
+    label { display: block; margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
+    input { width: 100%; padding: 10px 12px; border: 1px solid #8884; border-radius: 10px; font: inherit; background: transparent; color: inherit; }
+    .row { display: flex; gap: 8px; margin-top: 20px; }
+    button { flex: 1; padding: 11px; border: 0; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; }
+    button.primary { background: var(--accent); color: #fff; }
+    button.secondary { background: #8882; color: inherit; }
+    button:disabled { opacity: .5; cursor: default; }
+    ul { padding-left: 18px; margin: 8px 0; }
+    code { font-size: 13px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>just_board</h1>
+  <p class="muted" id="status">불러오는 중…</p>
+
+  <!-- 1. 로그인 (앱과 같은 이메일 · 비밀번호) -->
+  <form id="login" hidden>
+    <p>앱에서 쓰는 계정으로 로그인하세요.</p>
+    <label for="email">이메일</label>
+    <input id="email" type="email" autocomplete="username" required />
+    <label for="password">비밀번호</label>
+    <input id="password" type="password" autocomplete="current-password" required />
+    <div class="row"><button class="primary" type="submit">로그인</button></div>
+  </form>
+
+  <!-- 2. 허락 -->
+  <section id="consent" hidden>
+    <p><b id="client"></b> 이(가) just_board에 접근하려고 해요.</p>
+    <p class="muted">돌아갈 주소: <code id="redirect-host"></code></p>
+    <p class="warn" id="redirect-warn" hidden>Claude(claude.ai)나 내 컴퓨터가 아닌 곳으로 돌아가요. 직접 연결한 게 아니면 거절하세요.</p>
+    <p>허락하면 이 계정(<span id="who"></span>)의 다음을 읽고 쓸 수 있어요.</p>
+    <ul>
+      <li>메모 · 할 일 (추가, 고치기, 완료, 지우기)</li>
+      <li>다가오는 것 (D-day)</li>
+      <li>아침 브리핑</li>
+    </ul>
+    <p class="muted" id="scopes"></p>
+    <div class="row">
+      <button class="secondary" id="deny">거절</button>
+      <button class="primary" id="approve">허락</button>
+    </div>
+    <p class="muted">나중에 끊으려면 Claude 설정에서 연결을 지우면 돼요.</p>
+  </section>
+</main>
+
+<script src="../../config.js"></script>
+<script type="module">
+  import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
+
+  const $ = (id) => document.getElementById(id);
+  const status = (t) => { $('status').textContent = t; };
+  const cfg = window.JUST_BOARD ?? {};
+  const authId = new URLSearchParams(location.search).get('authorization_id');
+
+  if (!cfg.supabaseUrl?.startsWith('https://') || cfg.supabaseUrl.includes('xxxx')) {
+    status('docs/config.js에 Supabase 주소와 공개 키를 넣어 주세요.');
+    throw new Error('config');
+  }
+  if (!authId) {
+    status('연결 요청 정보가 없어요. Claude에서 다시 연결을 눌러 주세요.');
+    throw new Error('authorization_id');
+  }
+
+  const sb = createClient(cfg.supabaseUrl, cfg.supabaseKey);
+
+  async function showConsent() {
+    status('');
+    const { data, error } = await sb.auth.oauth.getAuthorizationDetails(authId);
+    if (error) { status(`요청을 불러오지 못했어요: ${error.message}`); return; }
+    // 이미 허락한 적이 있으면 바로 돌려보낸다
+    if (!('authorization_id' in data)) { location.href = data.redirect_url; return; }
+
+    const host = new URL(data.redirect_uri).hostname;
+    $('client').textContent = data.client?.name || '이름 없는 앱';
+    $('redirect-host').textContent = host;
+    $('redirect-warn').hidden = ['claude.ai', 'localhost', '127.0.0.1'].includes(host);
+    $('who').textContent = data.user?.email ?? '';
+    $('scopes').textContent = data.scope ? `요청 범위: ${data.scope}` : '';
+    $('login').hidden = true;
+    $('consent').hidden = false;
+  }
+
+  async function decide(approve) {
+    $('approve').disabled = $('deny').disabled = true;
+    const fn = approve ? sb.auth.oauth.approveAuthorization : sb.auth.oauth.denyAuthorization;
+    const { data, error } = await fn.call(sb.auth.oauth, authId, { skipBrowserRedirect: true });
+    if (error) {
+      status(`처리하지 못했어요: ${error.message}`);
+      $('approve').disabled = $('deny').disabled = false;
+      return;
+    }
+    status(approve ? '허락했어요. Claude로 돌아가는 중…' : '거절했어요.');
+    location.href = data.redirect_url;
+  }
+
+  $('approve').onclick = () => decide(true);
+  $('deny').onclick = () => decide(false);
+
+  $('login').onsubmit = async (e) => {
+    e.preventDefault();
+    status('로그인 중…');
+    const { error } = await sb.auth.signInWithPassword({
+      email: $('email').value.trim(),
+      password: $('password').value,
+    });
+    if (error) { status(`로그인 실패: ${error.message}`); return; }
+    await showConsent();
+  };
+
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    await showConsent();
+  } else {
+    status('');
+    $('login').hidden = false;
+  }
+</script>
+</body>
+</html>
