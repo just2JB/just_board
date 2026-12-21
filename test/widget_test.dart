@@ -23,4 +23,11 @@ void main() {
   test('한국어 날짜', () {
     expect(koreanDate(DateTime(2026, 10, 26)), '10월 26일 월요일');
   });
+
+  test('오늘 기준 날짜 이름', () {
+    final t = DateTime(2026, 12, 21, 23);
+    expect(relativeDay(DateTime(2026, 12, 22, 9), t), '내일');
+    expect(relativeDay(DateTime(2026, 12, 23), t), '모레');
+    expect(relativeDay(DateTime(2026, 12, 24), t), '12.24 목');
+  });
 }

@@ -470,7 +470,11 @@ class _CheckBox extends StatelessWidget {
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTap: () {
+          // 폰은 체크할 때 살짝 떨린다
+          if (touch) HapticFeedback.selectionClick();
+          onTap();
+        },
         child: SizedBox(
           // 폰은 상자를 왼쪽에 붙여서 카드 제목과 줄이 맞게, 남는 칸은 오른쪽으로
           width: touch ? hit - 8 : hit,

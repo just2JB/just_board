@@ -28,3 +28,15 @@ String dLabel(int daysLeft) {
   if (daysLeft == 0) return 'D-day';
   return daysLeft > 0 ? 'D-$daysLeft' : 'D+${-daysLeft}';
 }
+
+/// 오늘 기준 내일, 모레, 그 뒤는 12.24 목
+String relativeDay(DateTime d, DateTime today) {
+  final a = DateTime(d.year, d.month, d.day);
+  final b = DateTime(today.year, today.month, today.day);
+  return switch (a.difference(b).inDays) {
+    0 => '오늘',
+    1 => '내일',
+    2 => '모레',
+    _ => shortDate(d),
+  };
+}

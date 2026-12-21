@@ -303,6 +303,17 @@ class AppData extends ChangeNotifier {
     return null;
   }
 
+  /// 오늘 남은 일정이 없을 때 보여 줄 다음 일정: 내일부터 [days]일 안의 첫 시간 일정
+  CalendarEvent? firstAfterToday({int days = 7}) {
+    final t = today;
+    for (var i = 1; i <= days; i++) {
+      for (final e in eventsOn(DateTime(t.year, t.month, t.day + i))) {
+        if (!e.allDay) return e;
+      }
+    }
+    return null;
+  }
+
   // ── 메모 (할 일 + 메모) ───────────────────────────
 
   int _nextId = 6;

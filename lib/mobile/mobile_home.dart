@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../common/dash_card.dart';
 import '../common/dday_card.dart';
@@ -447,6 +448,7 @@ Widget _swipeNote(BuildContext context, Note n, {bool showTag = false}) {
       Alignment.centerRight,
     ),
     confirmDismiss: (dir) async {
+      HapticFeedback.selectionClick();
       // 완료는 줄이 제자리로 돌아온 뒤 완료 칸으로 옮겨 간다
       if (dir == DismissDirection.startToEnd) {
         data.toggle(n);
@@ -519,7 +521,7 @@ class _TodayTab extends StatelessWidget {
         DashCard(
           title: '다음 일정',
           child: next == null
-              ? Text('오늘 남은 일정 없음', style: muted)
+              ? _laterEvent(context, data, muted)
               : _editable(
                   context,
                   next,
@@ -588,6 +590,43 @@ class _TodayTab extends StatelessWidget {
       ],
     );
   }
+}
+
+/// 오늘 남은 일정이 없으면 그렇다고 쓰고, 다음 날들 중 첫 일정을 미리 보여 준다
+Widget _laterEvent(BuildContext context, AppData data, TextStyle muted) {
+  final c = context.colors;
+  final later = data.firstAfterToday();
+  final today = data.today;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('오늘 남은 일정 없음', style: muted),
+      if (later != null) ...[
+        const SizedBox(height: JbSpace.s),
+        _editable(
+          context,
+          later,
+          Text.rich(
+            key: const ValueKey('later-event'),
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: relativeDay(later.start, today),
+                  style: JbText.body.copyWith(color: c.accent),
+                ),
+                TextSpan(
+                  text: '  ${hhmm(later.start)}  ${later.title}',
+                  style: JbText.body.copyWith(color: c.text),
+                ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    ],
+  );
 }
 
 /// 구글 캘린더 일정이면 눌러서 고치거나 지운다 (일정 줄 [EventRow]와 같다)
