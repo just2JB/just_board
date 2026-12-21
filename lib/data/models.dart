@@ -69,20 +69,65 @@ class Note {
 }
 
 class DDay {
-  const DDay({required this.name, required this.date, this.id});
+  const DDay({
+    required this.name,
+    required this.date,
+    this.id,
+    this.repeat = DDay.once,
+  });
 
   /// 서버(reminders) 행 id. 예시 데이터는 null
   final String? id;
   final String name;
+
+  /// 처음 날짜. 반복이면 이 날의 월 · 일(매년) 또는 일(매월)로 돌아온다
   final DateTime date;
 
-  DDay copyWith({String? name, DateTime? date}) =>
-      DDay(id: id, name: name ?? this.name, date: date ?? this.date);
+  /// none(한 번), yearly(매년), monthly(매월). 서버 reminders.repeat과 같은 글자
+  final String repeat;
+
+  static const once = 'none';
+  static const yearly = 'yearly';
+  static const monthly = 'monthly';
+  static const repeats = [once, yearly, monthly];
+
+  bool get repeating => repeat == yearly || repeat == monthly;
+
+  DDay copyWith({String? name, DateTime? date, String? repeat}) => DDay(
+    id: id,
+    name: name ?? this.name,
+    date: date ?? this.date,
+    repeat: repeat ?? this.repeat,
+  );
+
+  /// [today] 이후(오늘 포함) 첫 날. 반복이 아니면 처음 날짜 그대로.
+  /// 없는 날(2월 29일, 31일)은 그달 마지막 날로 (서버 MCP 계산과 같다)
+  DateTime nextDate(DateTime today) {
+    final t = DateTime(today.year, today.month, today.day);
+    final first = DateTime(date.year, date.month, date.day);
+    if (!repeating || !first.isBefore(t)) return first;
+    DateTime clamped(int y, int m) {
+      final last = DateTime(y, m + 1, 0).day;
+      return DateTime(y, m, date.day < last ? date.day : last);
+    }
+
+    if (repeat == yearly) {
+      final c = clamped(t.year, date.month);
+      return c.isBefore(t) ? clamped(t.year + 1, date.month) : c;
+    }
+    final c = clamped(t.year, t.month);
+    return c.isBefore(t) ? clamped(t.year, t.month + 1) : c;
+  }
+
+  /// 그날이 이 D-day인지 (반복 포함)
+  bool occursOn(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    return nextDate(d) == d;
+  }
 
   int daysLeft(DateTime today) {
     final a = DateTime(today.year, today.month, today.day);
-    final b = DateTime(date.year, date.month, date.day);
-    return b.difference(a).inDays;
+    return nextDate(a).difference(a).inDays;
   }
 }
 

@@ -228,7 +228,7 @@ class HomeWidgetSync {
       if (!d.isBefore(end)) break;
       final chips = [
         for (final dd in data.ddays)
-          if (AppData.dateOnly(dd.date) == d) [dd.name, 2],
+          if (dd.occursOn(d)) [dd.name, 2],
         for (final e in data.eventsOn(d)) [e.title, e.allDay ? 1 : 0],
       ];
       if (chips.isEmpty) continue;

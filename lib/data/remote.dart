@@ -144,6 +144,10 @@ DDay ddayFromRow(Map<String, dynamic> r) => DDay(
   id: r['id'] as String?,
   name: r['name'] as String,
   date: DateTime.parse(r['day'] as String),
+  repeat: switch (r['repeat']) {
+    final String x when DDay.repeats.contains(x) => x,
+    _ => DDay.once,
+  },
 );
 
 /// day는 날짜만 (yyyy-mm-dd). user_id는 서버가 채운다.
@@ -154,6 +158,7 @@ Map<String, dynamic> ddayToRow(DDay d) => {
       '${d.date.year.toString().padLeft(4, '0')}-'
       '${d.date.month.toString().padLeft(2, '0')}-'
       '${d.date.day.toString().padLeft(2, '0')}',
+  'repeat': d.repeat,
 };
 
 /// 메모 id를 앱에서 미리 만든다(uuid v4). 서버 응답을 안 기다리고 바로 화면에 넣기 위해서.

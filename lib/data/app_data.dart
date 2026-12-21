@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 
 import '../app/platform.dart';
 import 'ai_analysis.dart';
@@ -69,7 +70,8 @@ class AppData extends ChangeNotifier {
       // "n분 후"가 매분 바뀌니까 분이 바뀌면 다시 그린다
       DateTime.now().millisecondsSinceEpoch ~/ 60000,
       Object.hashAll([
-        for (final d in ddays) Object.hash(identityHashCode(d), d.name, d.date),
+        for (final d in ddays)
+          Object.hash(identityHashCode(d), d.name, d.date, d.repeat),
       ]),
       GoogleCalendar.connected,
       usingRemote,
@@ -375,7 +377,23 @@ class AppData extends ChangeNotifier {
     return null;
   }
 
+  /// 앱으로 돌아올 때(폰에서 다시 열거나 노트북 창을 다시 고를 때) 다시 받는다.
+  /// Claude가 MCP로 바꾼 메모 · D-day가 바로 보이게. 1분 안에 받은 적이 있으면 건너뛴다
+  AppLifecycleListener? _lifecycle;
+  DateTime? _lastLoad;
+
+  @visibleForTesting
+  void onResume({DateTime? now}) {
+    if (!usingRemote) return;
+    final t = now ?? DateTime.now();
+    final last = _lastLoad;
+    if (last != null && t.difference(last) < const Duration(minutes: 1)) return;
+    _lastLoad = t;
+    unawaited(reconnect());
+  }
+
   Future<void> start() async {
+    _lifecycle ??= AppLifecycleListener(onResume: onResume);
     await Remote.init();
     await GoogleCalendar.init();
     if (Remote.configured && isDesktop) {
@@ -436,6 +454,7 @@ class AppData extends ChangeNotifier {
       ddays
         ..clear()
         ..addAll(applyPendingDdays(results[1] as List<DDay>, _pendingDdays));
+      _lastLoad = DateTime.now();
       syncError = null;
       _setOnline();
       _saveCache();
@@ -816,13 +835,14 @@ class AppData extends ChangeNotifier {
 
   /// D-day 넣기 · 고치기 · 지우기. 메모처럼 화면을 먼저 바꾸고 뒤에서 보낸다.
   /// 빈 이름이면 null.
-  DDay? addDDay(String name, DateTime date) {
+  DDay? addDDay(String name, DateTime date, {String repeat = DDay.once}) {
     final t = name.trim();
     if (t.isEmpty) return null;
     final d = DDay(
       id: usingRemote ? newId() : 'd${_nextId++}',
       name: t,
       date: dateOnly(date),
+      repeat: repeat,
     );
     ddays
       ..add(d)
@@ -839,7 +859,7 @@ class AppData extends ChangeNotifier {
     return ddays.indexWhere((x) => x.id == d.id);
   }
 
-  void updateDDay(DDay stale, {String? name, DateTime? date}) {
+  void updateDDay(DDay stale, {String? name, DateTime? date, String? repeat}) {
     final i = _ddayIndex(stale);
     if (i < 0) return;
     final before = ddays[i];
@@ -847,6 +867,7 @@ class AppData extends ChangeNotifier {
     final after = before.copyWith(
       name: t == null || t.isEmpty ? null : t,
       date: date == null ? null : dateOnly(date),
+      repeat: repeat,
     );
     ddays
       ..[i] = after
@@ -873,7 +894,7 @@ class AppData extends ChangeNotifier {
     unawaited(_flush());
   }
 
-  bool isDDay(DateTime day) => ddays.any((d) => dateOnly(d.date) == day);
+  bool isDDay(DateTime day) => ddays.any((d) => d.occursOn(day));
 
   /// 마지막 AI 분석. 키 없는 예시 모드에서는 아래 예시로 시작한다.
   Analysis analysis = const Analysis(

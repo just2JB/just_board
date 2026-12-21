@@ -33,7 +33,8 @@ class _DDayCardState extends State<DDayCard> {
     final c = context.colors;
     final data = AppData.instance;
     final today = data.today;
-    final upcoming = data.ddays.where((d) => d.daysLeft(today) >= 0).toList();
+    final upcoming = data.ddays.where((d) => d.daysLeft(today) >= 0).toList()
+      ..sort((a, b) => a.daysLeft(today).compareTo(b.daysLeft(today)));
     final past = data.ddays.where((d) => d.daysLeft(today) < 0).toList();
     final muted = JbText.body.copyWith(color: c.textMuted);
 
@@ -103,7 +104,8 @@ class _DDayCardState extends State<DDayCard> {
               ),
             ),
             Text(
-              '${shortDate(d.date)}  ',
+              // 반복이면 다음에 돌아오는 날과 ↻ 표시
+              '${d.repeating ? '↻ ' : ''}${shortDate(d.nextDate(today))}  ',
               style: JbText.caption.copyWith(color: c.textMuted),
             ),
             Text(
@@ -170,6 +172,7 @@ class _DDayEditorState extends State<_DDayEditor> {
   late final _name = TextEditingController(text: widget.dday?.name ?? '');
   late DateTime _date =
       widget.dday?.date ?? AppData.instance.today.add(const Duration(days: 7));
+  late String _repeat = widget.dday?.repeat ?? DDay.once;
 
   @override
   void dispose() {
@@ -191,9 +194,9 @@ class _DDayEditorState extends State<_DDayEditor> {
     final data = AppData.instance;
     if (_name.text.trim().isEmpty) return;
     if (widget.dday case final d?) {
-      data.updateDDay(d, name: _name.text, date: _date);
+      data.updateDDay(d, name: _name.text, date: _date, repeat: _repeat);
     } else {
-      data.addDDay(_name.text, _date);
+      data.addDDay(_name.text, _date, repeat: _repeat);
     }
     Navigator.of(context).pop();
   }
@@ -233,7 +236,8 @@ class _DDayEditorState extends State<_DDayEditor> {
           onPressed: _pickDate,
           icon: Icon(Icons.event, size: 18, color: c.accent),
           label: Text(
-            '${koreanDate(_date)} · ${dLabel(DDay(name: '', date: _date).daysLeft(left))}',
+            '${koreanDate(_date)} · '
+            '${dLabel(DDay(name: '', date: _date, repeat: _repeat).daysLeft(left))}',
             style: JbText.body.copyWith(color: c.text),
           ),
           style: OutlinedButton.styleFrom(
@@ -241,6 +245,22 @@ class _DDayEditorState extends State<_DDayEditor> {
             minimumSize: const Size.fromHeight(48),
             alignment: Alignment.centerLeft,
           ),
+        ),
+        const SizedBox(height: JbSpace.m),
+        // 기념일은 매년, 월급날 같은 건 매월
+        SegmentedButton<String>(
+          key: const ValueKey('dday-repeat'),
+          segments: const [
+            ButtonSegment(value: DDay.once, label: Text('한 번')),
+            ButtonSegment(value: DDay.yearly, label: Text('매년')),
+            ButtonSegment(value: DDay.monthly, label: Text('매월')),
+          ],
+          selected: {_repeat},
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            minimumSize: Size.fromHeight(isDesktop ? 36 : 44),
+          ),
+          onSelectionChanged: (s) => setState(() => _repeat = s.first),
         ),
         const SizedBox(height: JbSpace.l),
         Row(

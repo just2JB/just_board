@@ -50,7 +50,12 @@ class OfflineCache {
     'notes': [for (final n in notes) noteToRow(n)],
     'ddays': [
       for (final d in ddays)
-        {'id': d.id, 'name': d.name, 'day': d.date.toIso8601String()},
+        {
+          'id': d.id,
+          'name': d.name,
+          'day': d.date.toIso8601String(),
+          'repeat': d.repeat,
+        },
     ],
     'events': [for (final e in events) cachedEventToJson(e)],
     'pendingNotes': pendingNotes,
@@ -70,6 +75,7 @@ class OfflineCache {
           id: (d as Map)['id'] as String?,
           name: d['name'] as String,
           date: DateTime.parse(d['day'] as String),
+          repeat: (d['repeat'] as String?) ?? DDay.once,
         ),
     ],
     events: [

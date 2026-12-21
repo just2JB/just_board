@@ -181,7 +181,14 @@ void main() {
   test('D-day id와 못 보낸 D-day도 기기에 저장된다', () {
     final c = OfflineCache(
       account: 'me',
-      ddays: [DDay(id: 'x', name: '기념일', date: DateTime(2027, 3, 1))],
+      ddays: [
+        DDay(
+          id: 'x',
+          name: '기념일',
+          date: DateTime(2027, 3, 1),
+          repeat: DDay.yearly,
+        ),
+      ],
       pendingDdays: {
         'x': {'id': 'x', 'name': '기념일', 'day': '2027-03-01'},
       },
@@ -190,6 +197,7 @@ void main() {
       jsonDecode(jsonEncode(c.toJson())) as Map<String, dynamic>,
     );
     expect(back.ddays.single.id, 'x');
+    expect(back.ddays.single.repeat, DDay.yearly);
     expect(back.pendingDdays['x']?['day'], '2027-03-01');
   });
 }

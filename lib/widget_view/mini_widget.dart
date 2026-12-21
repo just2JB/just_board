@@ -124,7 +124,11 @@ class MiniWidget extends StatelessWidget {
 
   Widget _ddayLine(BuildContext context, AppData data) {
     final today = DateTime.now();
-    final upcoming = data.ddays.where((d) => d.daysLeft(today) >= 0).take(3);
+    // 반복 D-day는 다음 날짜 기준이라 남은 날 순으로 다시 줄 세운다
+    final upcoming =
+        (data.ddays.where((d) => d.daysLeft(today) >= 0).toList()
+              ..sort((a, b) => a.daysLeft(today).compareTo(b.daysLeft(today))))
+            .take(3);
     return Text.rich(
       TextSpan(
         children: [
