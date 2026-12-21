@@ -382,9 +382,13 @@ class AppData extends ChangeNotifier {
   AppLifecycleListener? _lifecycle;
   DateTime? _lastLoad;
 
+  /// start()가 끝나기 전에는 돌아와도 다시 받지 않는다. 기기에 둔 못 보낸 변경을
+  /// 읽기 전에 받으면 그 변경이 저장분에서 지워질 수 있어서
+  bool _started = false;
+
   @visibleForTesting
   void onResume({DateTime? now}) {
-    if (!usingRemote) return;
+    if (!_started || !usingRemote) return;
     final t = now ?? DateTime.now();
     final last = _lastLoad;
     if (last != null && t.difference(last) < const Duration(minutes: 1)) return;
@@ -393,7 +397,6 @@ class AppData extends ChangeNotifier {
   }
 
   Future<void> start() async {
-    _lifecycle ??= AppLifecycleListener(onResume: onResume);
     await Remote.init();
     await GoogleCalendar.init();
     if (Remote.configured && isDesktop) {
@@ -410,6 +413,8 @@ class AppData extends ChangeNotifier {
     }
     await loadCalendar();
     notifyListeners();
+    _started = true;
+    _lifecycle ??= AppLifecycleListener(onResume: onResume);
   }
 
   Future<void> signIn(String email, String password) async {

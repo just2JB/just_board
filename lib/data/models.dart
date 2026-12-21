@@ -127,7 +127,13 @@ class DDay {
 
   int daysLeft(DateTime today) {
     final a = DateTime(today.year, today.month, today.day);
-    return nextDate(a).difference(a).inDays;
+    final n = nextDate(a);
+    // 서머타임이 있는 곳에서 23시간짜리 날 때문에 하루 모자라지 않게 UTC로 센다
+    return DateTime.utc(
+      n.year,
+      n.month,
+      n.day,
+    ).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
   }
 }
 

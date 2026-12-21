@@ -184,8 +184,9 @@ class _DDayEditorState extends State<_DDayEditor> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
+      // Claude가 넣은 생일(1970년)처럼 오래된 반복 D-day도 열리게
+      firstDate: _date.isBefore(DateTime(1900)) ? _date : DateTime(1900),
+      lastDate: _date.isAfter(DateTime(2100)) ? _date : DateTime(2100),
     );
     if (picked != null && mounted) setState(() => _date = picked);
   }
@@ -236,8 +237,7 @@ class _DDayEditorState extends State<_DDayEditor> {
           onPressed: _pickDate,
           icon: Icon(Icons.event, size: 18, color: c.accent),
           label: Text(
-            '${koreanDate(_date)} · '
-            '${dLabel(DDay(name: '', date: _date, repeat: _repeat).daysLeft(left))}',
+            _dateLabel(left),
             style: JbText.body.copyWith(color: c.text),
           ),
           style: OutlinedButton.styleFrom(
@@ -293,6 +293,14 @@ class _DDayEditorState extends State<_DDayEditor> {
         ),
       ],
     );
+  }
+
+  /// 한 번짜리: 날짜 · D-n. 반복: 처음 날짜 · 다음 날 · D-n
+  String _dateLabel(DateTime today) {
+    final d = DDay(name: '', date: _date, repeat: _repeat);
+    final left = dLabel(d.daysLeft(today));
+    if (!d.repeating) return '${koreanDate(_date)} · $left';
+    return '${_date.year}. ${koreanDate(_date)} · 다음 ${shortDate(d.nextDate(today))} $left';
   }
 
   OutlineInputBorder _border(Color color) => OutlineInputBorder(

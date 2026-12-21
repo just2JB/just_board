@@ -31,8 +31,8 @@ String dLabel(int daysLeft) {
 
 /// 오늘 기준 내일, 모레, 그 뒤는 12.24 목
 String relativeDay(DateTime d, DateTime today) {
-  final a = DateTime(d.year, d.month, d.day);
-  final b = DateTime(today.year, today.month, today.day);
+  final a = DateTime.utc(d.year, d.month, d.day);
+  final b = DateTime.utc(today.year, today.month, today.day);
   return switch (a.difference(b).inDays) {
     0 => '오늘',
     1 => '내일',

@@ -324,4 +324,22 @@ void main() {
     expect(data.ddays.map((d) => d.name), contains('다시받기 끝'));
     data.deleteDDay(data.ddays.firstWhere((d) => d.name == '다시받기 끝'));
   });
+
+  testWidgets('폰: 오래된 반복 D-day(생일)도 날짜 고르기가 열린다', (tester) async {
+    final data = AppData.instance;
+    final bday = data.addDDay(
+      '생일 테스트',
+      DateTime(1970, 5, 10),
+      repeat: DDay.yearly,
+    )!;
+    addTearDown(() => data.deleteDDay(bday));
+    await pumpPhone(tester);
+    await tester.scrollUntilVisible(find.text('생일 테스트'), 200);
+    await tester.tap(find.text('생일 테스트'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1970.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('dday-date')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }
