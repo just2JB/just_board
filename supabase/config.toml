@@ -1,0 +1,9 @@
+# MCP 서버 함수 설정만 담는다.
+# 주의: 이 파일에는 [auth] 설정이 없으니 `supabase config push`는 쓰지 않는다
+#       (대시보드의 인증 설정이 기본값으로 덮일 수 있다). 함수 배포만 한다.
+project_id = "just_board"
+
+[functions.mcp]
+# 토큰 확인은 함수 안(withSupabase)에서 한다. 게이트웨이가 막으면
+# 토큰 없이 오는 첫 요청(401 + 로그인 안내)이 Claude에 닿지 않는다.
+verify_jwt = false
