@@ -166,6 +166,8 @@ void main() {
         home: const Material(child: DashboardPage()),
       ),
     );
+    await tester.ensureVisible(find.text('만취 회의 안건').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('만취 회의 안건').last, warnIfMissed: false);
     await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
     await tester.pumpAndSettle();
@@ -176,6 +178,9 @@ void main() {
       (w) => w.runtimeType.toString() == '_TaskBox',
     );
     expect(unchecked, findsNWidgets(2));
+    // 누르는 칸이 커져서 화면이 길어졌다. 보이게 내린 다음 누른다
+    await tester.ensureVisible(unchecked.at(1));
+    await tester.pumpAndSettle();
     await tester.tap(unchecked.at(1));
     await tester.pumpAndSettle();
     expect(note.body, contains('- [x] **회비**'));

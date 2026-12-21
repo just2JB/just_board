@@ -21,7 +21,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(theme: buildTheme(Brightness.dark), home: const MobileHome()),
+      // 앱과 같이 폰 글자 배율을 넣어서 좁은 폰에서 넘치는지까지 본다
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        builder: phoneText,
+        home: const MobileHome(),
+      ),
     );
   }
 

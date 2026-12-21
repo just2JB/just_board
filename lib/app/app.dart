@@ -29,6 +29,7 @@ class JustBoardApp extends StatelessWidget {
         theme: buildTheme(Brightness.light),
         darkTheme: buildTheme(Brightness.dark),
         themeMode: mode,
+        builder: isDesktop ? null : phoneText,
         home: isDesktop ? const _Shell() : const _MobileShell(),
       ),
     );

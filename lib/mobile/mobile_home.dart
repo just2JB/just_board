@@ -132,7 +132,7 @@ class _MobileHomeState extends State<MobileHome> {
         title: live(
           (context) => Text(
             koreanDate(DateTime.now()),
-            style: JbText.cardTitle.copyWith(fontSize: 17, color: c.text),
+            style: JbText.cardTitle.copyWith(color: c.text),
           ),
           on: const {DataPart.schedule},
         ),
@@ -348,12 +348,12 @@ class _AddSheetState extends State<_AddSheet> {
             controller: _controller,
             focusNode: _focus,
             autofocus: true,
-            style: JbText.body.copyWith(fontSize: 16),
+            style: JbText.body.copyWith(fontSize: 15),
             cursorColor: c.accent,
             textInputAction: TextInputAction.send,
             decoration: InputDecoration(
               hintText: _added.isEmpty ? '새 메모' : '이어서 쓰기 (빈 칸에서 완료하면 닫힘)',
-              hintStyle: JbText.body.copyWith(fontSize: 16, color: c.textMuted),
+              hintStyle: JbText.body.copyWith(fontSize: 15, color: c.textMuted),
               enabledBorder: _border(c.divider),
               focusedBorder: _border(c.accent),
               suffixIcon: IconButton(
@@ -390,10 +390,7 @@ class _AddSheetState extends State<_AddSheet> {
                         t,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: JbText.body.copyWith(
-                          fontSize: 14,
-                          color: c.textMuted,
-                        ),
+                        style: JbText.body.copyWith(color: c.textMuted),
                       ),
                     ),
                   ],
@@ -612,10 +609,7 @@ class _TodayTab extends StatelessWidget {
                             d.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: JbText.body.copyWith(
-                              fontSize: 15,
-                              color: c.text,
-                            ),
+                            style: JbText.body.copyWith(color: c.text),
                           ),
                         ),
                         Text(
@@ -624,10 +618,7 @@ class _TodayTab extends StatelessWidget {
                         ),
                         Text(
                           dLabel(d.daysLeft(now)),
-                          style: JbText.pixel.copyWith(
-                            fontSize: 14,
-                            color: c.accent,
-                          ),
+                          style: JbText.pixel.copyWith(color: c.accent),
                         ),
                       ],
                     ),
@@ -713,19 +704,19 @@ class _DDayEditorState extends State<_DDayEditor> {
       children: [
         Text(
           editing ? 'D-day 고치기' : 'D-day 추가',
-          style: JbText.cardTitle.copyWith(fontSize: 16, color: c.text),
+          style: JbText.cardTitle.copyWith(color: c.text),
         ),
         const SizedBox(height: JbSpace.m),
         TextField(
           key: const ValueKey('dday-name'),
           controller: _name,
           autofocus: !editing,
-          style: JbText.body.copyWith(fontSize: 16),
+          style: JbText.body.copyWith(fontSize: 15),
           cursorColor: c.accent,
           textInputAction: TextInputAction.done,
           decoration: InputDecoration(
             hintText: '이름 (예: 기말고사)',
-            hintStyle: JbText.body.copyWith(fontSize: 16, color: c.textMuted),
+            hintStyle: JbText.body.copyWith(fontSize: 15, color: c.textMuted),
             enabledBorder: _border(c.divider),
             focusedBorder: _border(c.accent),
           ),
@@ -738,7 +729,7 @@ class _DDayEditorState extends State<_DDayEditor> {
           icon: Icon(Icons.event, size: 18, color: c.accent),
           label: Text(
             '${koreanDate(_date)} · ${dLabel(DDay(name: '', date: _date).daysLeft(left))}',
-            style: JbText.body.copyWith(fontSize: 15, color: c.text),
+            style: JbText.body.copyWith(color: c.text),
           ),
           style: OutlinedButton.styleFrom(
             side: BorderSide(color: c.divider),

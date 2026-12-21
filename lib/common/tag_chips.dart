@@ -85,11 +85,10 @@ class _Chip extends StatelessWidget {
             ),
             child: Text(
               label,
-              style: (touch ? JbText.body.copyWith(fontSize: 14) : JbText.body)
-                  .copyWith(
-                    color: on ? c.background : c.textMuted,
-                    fontWeight: on ? FontWeight.w600 : FontWeight.w400,
-                  ),
+              style: JbText.body.copyWith(
+                color: on ? c.background : c.textMuted,
+                fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+              ),
             ),
           ),
         ),

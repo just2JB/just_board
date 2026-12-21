@@ -8,10 +8,11 @@ import '../common/fade_in.dart';
 import '../common/format.dart';
 import '../common/live.dart';
 import '../common/note_row.dart';
-import '../common/tag_chips.dart';
 import '../common/swipe_nav.dart';
-import '../data/models.dart';
+import '../common/tag_chips.dart';
+import '../common/tap_target.dart';
 import '../data/app_data.dart';
+import '../data/models.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_mode.dart';
@@ -43,8 +44,9 @@ class DashboardPage extends StatelessWidget {
           const _TitleBar(),
           Divider(height: 1, color: c.divider),
           Expanded(
+            // 로그인 여부만 듣는다. 안쪽 카드는 카드마다 자기 부분을 듣는다
             child: ListenableBuilder(
-              listenable: data,
+              listenable: data.part(DataPart.account),
               builder: (context, _) => data.needsLogin
                   ? const LoginCard()
                   : Stack(
@@ -150,7 +152,7 @@ class _TitleBar extends StatelessWidget {
                       ),
                       // 오프라인이거나 못 보낸 변경이 있으면 구름 아이콘.
                       // 마우스 올리면 이유, 누르면 바로 다시 연결해 본다
-                      _live((context) {
+                      _live(on: const {DataPart.sync}, (context) {
                         final data = AppData.instance;
                         final status = data.syncStatus;
                         if (status == null) return const SizedBox.shrink();
@@ -278,27 +280,28 @@ class _RefreshButton extends StatelessWidget {
   const _RefreshButton();
 
   @override
-  Widget build(BuildContext context) => live((context) {
-    final data = AppData.instance;
-    if (!data.refreshing) {
-      return _BarButton(
-        icon: Icons.refresh,
-        tooltip: '새로고침 (F5)',
-        onTap: data.refresh,
-      );
-    }
-    return const SizedBox(
-      width: 40,
-      height: 40,
-      child: Center(
-        child: SizedBox(
-          width: 14,
-          height: 14,
-          child: CircularProgressIndicator(strokeWidth: 1.5),
-        ),
-      ),
-    );
-  });
+  Widget build(BuildContext context) =>
+      live(on: const {DataPart.sync}, (context) {
+        final data = AppData.instance;
+        if (!data.refreshing) {
+          return _BarButton(
+            icon: Icons.refresh,
+            tooltip: '새로고침 (F5)',
+            onTap: data.refresh,
+          );
+        }
+        return const SizedBox(
+          width: 40,
+          height: 40,
+          child: Center(
+            child: SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 1.5),
+            ),
+          ),
+        );
+      });
 }
 
 /// AI 일정 분석 결과. 떠 있는 분석 버튼에 마우스를 올리면 보인다.
@@ -307,7 +310,8 @@ class _AnalysisCard extends StatelessWidget {
   const _AnalysisCard();
 
   @override
-  Widget build(BuildContext context) => _live(_build);
+  Widget build(BuildContext context) =>
+      _live(_build, on: const {DataPart.account, DataPart.notes});
 
   Widget _build(BuildContext context) {
     final c = context.colors;
@@ -426,7 +430,8 @@ class _AnalysisFabState extends State<_AnalysisFab> {
   bool _buttonHover = false;
 
   @override
-  Widget build(BuildContext context) => _live(_build);
+  Widget build(BuildContext context) =>
+      _live(_build, on: const {DataPart.account});
 
   Widget _build(BuildContext context) {
     final c = context.colors;
@@ -576,7 +581,8 @@ class _ScheduleCard extends StatelessWidget {
   const _ScheduleCard();
 
   @override
-  Widget build(BuildContext context) => _live(_build);
+  Widget build(BuildContext context) =>
+      _live(_build, on: const {DataPart.schedule, DataPart.account});
 
   Widget _build(BuildContext context) {
     final c = context.colors;
@@ -619,14 +625,12 @@ class _ScheduleCard extends StatelessWidget {
           if (!data.isViewingToday)
             Padding(
               padding: const EdgeInsets.only(bottom: JbSpace.s),
-              child: GestureDetector(
+              child: TapTarget(
+                square: false,
                 onTap: () => data.selectDay(data.today),
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: Text(
-                    '← 오늘로',
-                    style: JbText.caption.copyWith(color: c.accent),
-                  ),
+                child: Text(
+                  '← 오늘로',
+                  style: JbText.caption.copyWith(color: c.accent),
                 ),
               ),
             ),
@@ -721,15 +725,14 @@ class _NavButton extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Icon(icon, size: size, color: color ?? context.colors.textMuted),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => TapTarget(
+    onTap: onTap,
+    child: Icon(
+      icon,
+      size: isDesktop ? size : size + 4,
+      color: color ?? context.colors.textMuted,
+    ),
+  );
 }
 
 /// 일정 한 줄. 수업은 왼쪽 세로줄 + 강의실, 다음 일정은 강조색 점.
@@ -856,36 +859,58 @@ class _NotesCardState extends State<_NotesCard> {
   bool _showDone = false;
 
   @override
+  void initState() {
+    super.initState();
+    noteFilter.addListener(_refilter);
+  }
+
+  void _refilter() => setState(() {});
+
+  @override
   void dispose() {
+    noteFilter.removeListener(_refilter);
     _controller.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => _live(_build);
+  Widget build(BuildContext context) =>
+      _live(_build, on: const {DataPart.notes});
 
   Widget _build(BuildContext context) {
     final c = context.colors;
     final data = AppData.instance;
+    final tag = noteFilter.value;
+    final open = filterByTag(data.openNotes, tag);
 
     return DashCard(
       title: '메모',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          TagChips(
+            withAll: true,
+            selected: tag,
+            onPick: (t) => noteFilter.value = t,
+          ),
+          const SizedBox(height: JbSpace.s),
           NewNoteField(
             controller: _controller,
             onSubmitted: (text) {
-              data.addNote(text);
+              data.addNote(text, tag: tag);
               _controller.clear();
             },
           ),
           const SizedBox(height: JbSpace.m),
-          for (final n in data.openNotes) _row(data, n),
-          if (data.openNotes.isEmpty)
-            Text('남은 할 일 없음', style: JbText.body.copyWith(color: c.textMuted)),
+          for (final n in open) _row(data, n),
+          if (open.isEmpty)
+            Text(
+              tag == null ? '남은 할 일 없음' : '$tag 할 일 없음',
+              style: JbText.body.copyWith(color: c.textMuted),
+            ),
           // 끝난 메모는 아래 접히는 칸으로 뺀다. 기본은 접힘
-          if (data.doneNotes case final done when done.isNotEmpty) ...[
+          if (filterByTag(data.doneNotes, tag) case final done
+              when done.isNotEmpty) ...[
             DoneToggle(
               count: done.length,
               open: _showDone,
@@ -905,6 +930,7 @@ class _NotesCardState extends State<_NotesCard> {
     note: n,
     rank: data.rankOf(n),
     expandable: true,
+    showTag: noteFilter.value == null,
     onToggle: () => data.toggle(n),
     onEdit: ({title, body}) => data.updateNote(n, title: title, body: body),
     onPin: () => data.togglePin(n),
@@ -952,7 +978,8 @@ class _MemoPaneState extends State<_MemoPane> {
   }
 
   @override
-  Widget build(BuildContext context) => _live(_build);
+  Widget build(BuildContext context) =>
+      _live(_build, on: const {DataPart.notes});
 
   Widget _build(BuildContext context) {
     final c = context.colors;
@@ -1143,24 +1170,23 @@ class DoneToggle extends StatelessWidget {
     final c = context.colors;
     return Padding(
       padding: const EdgeInsets.only(top: JbSpace.m),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Row(
-            children: [
-              AnimatedRotation(
-                turns: open ? 0.25 : 0,
-                duration: JbMotion.of(context, JbMotion.memo),
-                curve: JbMotion.curve,
-                child: Icon(Icons.chevron_right, size: 16, color: c.textMuted),
-              ),
-              Text(
-                '완료 $count개',
-                style: JbText.caption.copyWith(color: c.textMuted),
-              ),
-            ],
-          ),
+      child: TapTarget(
+        square: false,
+        onTap: onTap,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedRotation(
+              turns: open ? 0.25 : 0,
+              duration: JbMotion.of(context, JbMotion.memo),
+              curve: JbMotion.curve,
+              child: Icon(Icons.chevron_right, size: 16, color: c.textMuted),
+            ),
+            Text(
+              '완료 $count개',
+              style: JbText.caption.copyWith(color: c.textMuted),
+            ),
+          ],
         ),
       ),
     );

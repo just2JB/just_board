@@ -24,6 +24,17 @@ abstract final class JbText {
   static const pixel = TextStyle(fontFamily: 'Galmuri11', fontSize: 12);
 }
 
+/// 폰 글자 배율. 노트북 기준(본문 13)으로 맞춘 글자가 폰에서는 작아서
+/// 폰 앱 전체를 15% 키운다 (본문 13 → 15). 기기 글자 크기를 더 키워 뒀으면 그걸 따른다
+const phoneTextScale = 1.15;
+
+/// 폰에서 MaterialApp.builder로 감싼다. 아래에 뜨는 창(시트, 스낵바)까지 같이 커진다
+Widget phoneText(BuildContext context, Widget? child) =>
+    MediaQuery.withClampedTextScaling(
+      minScaleFactor: phoneTextScale,
+      child: child ?? const SizedBox.shrink(),
+    );
+
 ThemeData buildTheme(Brightness brightness) {
   final c = brightness == Brightness.dark ? JbColors.dark : JbColors.light;
   // 머티리얼 기본 색은 보라 계열이라, 달력 고르기·스위치·글 선택 같은 기본 위젯도
