@@ -53,6 +53,7 @@ Deno.test('로그인한 토큰이면 도구 목록이 나온다', async () => {
   assertEquals(names, [
     'add_note', 'add_reminder', 'delete_note', 'delete_reminder', 'get_briefing', 'get_note',
     'list_notes', 'list_reminders', 'restore_note', 'save_briefing', 'update_note',
+    'update_reminder',
   ]);
   const del = res.body.result.tools.find((t: { name: string }) => t.name === 'delete_note');
   assert(del.annotations.destructiveHint);

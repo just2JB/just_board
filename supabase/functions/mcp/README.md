@@ -12,7 +12,8 @@ Claude ──(MCP, HTTPS)──▶ Edge Function "mcp" ──(내 토큰, RLS)�
 
 - 앱과 같은 계정으로 로그인하고, 앱과 똑같이 RLS("본인 것만") 안에서만 움직인다. service_role 키는 안 쓴다.
 - 일정은 구글 캘린더가 원본이라 여기 없다. Claude는 구글 캘린더에 직접 연결하면 된다.
-- 앱은 새로고침하거나 다시 켤 때 Claude가 바꾼 내용을 받는다.
+- 앱은 새로고침하거나, 다시 켜거나, 앱으로 돌아올 때 Claude가 바꾼 내용을 받는다
+  (돌아올 때 다시 받기는 `claude/ui-polish` 브랜치에 있다).
 
 ## 도구
 
@@ -24,7 +25,7 @@ Claude ──(MCP, HTTPS)──▶ Edge Function "mcp" ──(내 토큰, RLS)�
 | `update_note` | 제목 · 내용 · 태그 · 고정 · 완료 고치기 |
 | `delete_note` / `restore_note` | 지우기(앱처럼 `deleted_at` 표시만) / 되살리기 |
 | `list_reminders` | D-day 목록 (반복은 다음 날짜와 남은 날 계산, 한국 시간) |
-| `add_reminder` / `delete_reminder` | D-day 추가 / 지우기 |
+| `add_reminder` / `update_reminder` / `delete_reminder` | D-day 추가 / 고치기(이름 · 날짜 · 반복) / 지우기 |
 | `get_briefing` / `save_briefing` | 그날 브리핑 보기 / 저장(같은 날이면 덮어쓰기) |
 
 ## 처음 한 번 설정

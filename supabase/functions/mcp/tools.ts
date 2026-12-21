@@ -13,7 +13,7 @@ const INSTRUCTIONS = `just_board는 제비의 개인 대시보드 앱(윈도우 
 - 아침 브리핑(briefings)은 하루에 하나, 요약과 처리 순서를 담는다.
 - 일정은 구글 캘린더가 원본이라 이 서버에는 없다.
 - 날짜는 모두 한국 시간(Asia/Seoul) 기준이다.
-- 앱은 새로고침하거나 다시 켤 때 바뀐 내용을 받는다.`;
+- 앱은 새로고침하거나, 다시 켜거나, 앱으로 돌아올 때 바뀐 내용을 받는다.`;
 
 // ── 날짜 (한국 시간) ─────────────────────────────
 
@@ -285,6 +285,33 @@ export function buildServer(store: Store, now: () => Date = () => new Date()): M
     async (args) => {
       const r = await store.addReminder(args);
       return json(reminderOut(r, todayInSeoul(now())));
+    },
+  );
+
+  server.registerTool(
+    'update_reminder',
+    {
+      title: '다가오는 것 (D-day) 고치기',
+      description:
+        'D-day의 이름 · 날짜 · 반복 · 미리 알림 날을 고친다. 준 것만 바뀐다. 시험이 미뤄졌을 때 같은 경우.',
+      inputSchema: z.object({
+        id: z.string().uuid(),
+        name: z.string().trim().min(1).max(100).optional(),
+        day: day.optional(),
+        repeat: z.enum(['none', 'yearly', 'monthly']).optional(),
+        notify_days_before: z.number().int().min(0).max(60).optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    async ({ id, ...patch }) => {
+      const fields = Object.fromEntries(
+        Object.entries(patch).filter(([, v]) => v !== undefined),
+      );
+      if (Object.keys(fields).length === 0) return fail('바꿀 것을 하나 이상 줘야 한다.');
+      const r = await store.updateReminder(id, fields);
+      return r
+        ? json(reminderOut(r, todayInSeoul(now())))
+        : fail('그 id의 D-day가 없거나 지운 것이다.');
     },
   );
 

@@ -82,7 +82,15 @@ Deno.test('D-day: 추가, 목록(지난 것 빼기, 기간), 지우기', async (
   assertEquals((await call('list_reminders', { within_days: 7 })).data.reminders.length, 1);
   assertEquals((await call('list_reminders', { include_past: true })).data.reminders.length, 3);
 
+  // 시험이 미뤄졌다: 날짜만 고친다
+  const moved = (await call('update_reminder', { id: exam.id, day: '2026-12-22' })).data;
+  assertEquals(moved.name, '기말고사');
+  assertEquals(moved.days_left, 7);
+  assert((await call('update_reminder', { id: exam.id })).isError);
+  assert((await call('update_reminder', { id: exam.id, day: '2026-13-01' })).isError);
+
   assertEquals((await call('delete_reminder', { id: exam.id })).data.deleted, true);
+  assert((await call('update_reminder', { id: exam.id, name: '지운 것' })).isError);
   assert((await call('delete_reminder', { id: exam.id })).isError);
 });
 

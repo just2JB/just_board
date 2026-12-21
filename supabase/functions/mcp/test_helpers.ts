@@ -7,6 +7,7 @@ import type {
   NewReminder,
   NotePatch,
   NoteRow,
+  ReminderPatch,
   ReminderRow,
   Store,
 } from './store.ts';
@@ -64,6 +65,11 @@ export class MemoryStore implements Store {
     };
     this.reminders.push(row);
     return Promise.resolve(row);
+  }
+  updateReminder(id: string, patch: ReminderPatch) {
+    const r = this.reminders.find((x) => x.id === id && !x.deleted_at);
+    if (r) Object.assign(r, patch);
+    return Promise.resolve(r ?? null);
   }
   deleteReminder(id: string) {
     const r = this.reminders.find((x) => x.id === id && !x.deleted_at);

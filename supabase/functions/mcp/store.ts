@@ -38,6 +38,8 @@ export type NewReminder = Pick<
   'name' | 'day' | 'repeat' | 'notify_days_before'
 >;
 
+export type ReminderPatch = Partial<NewReminder>;
+
 export type BriefingRow = {
   id: string;
   day: string;
@@ -64,6 +66,7 @@ export interface Store {
 
   listReminders(): Promise<ReminderRow[]>;
   addReminder(r: NewReminder): Promise<ReminderRow>;
+  updateReminder(id: string, patch: ReminderPatch): Promise<ReminderRow | null>;
   deleteReminder(id: string): Promise<boolean>;
 
   getBriefing(day: string): Promise<BriefingRow | null>;
@@ -149,6 +152,22 @@ export class SupabaseStore implements Store {
         .insert(r)
         .select(REMINDER_COLUMNS)
         .single(),
+    );
+  }
+
+  /** 지운 D-day는 고치지 않는다 (없으면 null) */
+  async updateReminder(
+    id: string,
+    patch: ReminderPatch,
+  ): Promise<ReminderRow | null> {
+    return check(
+      await this.db
+        .from('reminders')
+        .update(patch)
+        .eq('id', id)
+        .is('deleted_at', null)
+        .select(REMINDER_COLUMNS)
+        .maybeSingle(),
     );
   }
 
