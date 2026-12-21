@@ -575,9 +575,11 @@ class _TodayTab extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: TextButton(
                     onPressed: onMoreNotes,
+                    // 글자가 위 할 일 줄과 같은 선에서 시작하게 왼쪽 여백을 없앤다
                     style: TextButton.styleFrom(
                       foregroundColor: c.accent,
                       minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.only(right: JbSpace.m),
                     ),
                     child: Text('+${open.length - _maxNotes}개 더 보기'),
                   ),
