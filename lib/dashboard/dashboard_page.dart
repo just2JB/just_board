@@ -4,6 +4,7 @@ import 'package:window_manager/window_manager.dart';
 import '../app/platform.dart';
 import '../app/window_mode.dart';
 import '../common/dash_card.dart';
+import '../common/dday_card.dart';
 import '../common/fade_in.dart';
 import '../common/format.dart';
 import '../common/live.dart';
@@ -102,21 +103,25 @@ class DashboardPage extends StatelessWidget {
 
 /// 달력(위) → 일정. 넓은 화면에서는 이 칸만 따로 스크롤한다.
 class ScheduleColumn extends StatelessWidget {
-  const ScheduleColumn({super.key, this.scroll = true});
+  const ScheduleColumn({super.key, this.scroll = true, this.withDDays = true});
 
   final bool scroll;
 
+  /// 폰 캘린더 탭은 오늘 탭에 D-day가 있어서 뺀다
+  final bool withDDays;
+
   @override
   Widget build(BuildContext context) {
-    const column = Column(
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MonthCalendar(),
-        SizedBox(height: JbSpace.l),
-        _ScheduleCard(),
+        const MonthCalendar(),
+        const SizedBox(height: JbSpace.l),
+        const _ScheduleCard(),
+        if (withDDays) ...[const SizedBox(height: JbSpace.l), const DDayCard()],
       ],
     );
-    return scroll ? const SingleChildScrollView(child: column) : column;
+    return scroll ? SingleChildScrollView(child: column) : column;
   }
 }
 

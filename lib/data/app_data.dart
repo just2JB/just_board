@@ -44,7 +44,17 @@ class AppData extends ChangeNotifier {
     DataPart.notes => Object.hash(
       Object.hashAll([
         for (final n in notes)
-          Object.hash(n.id, n.title, n.body, n.tag, n.done, n.pinned),
+          // 다시 받으면 내용이 같아도 새 객체로 바뀐다. 화면이 옛 객체를 붙잡고
+          // 있지 않게 객체가 바뀐 것도 바뀐 걸로 본다
+          Object.hash(
+            identityHashCode(n),
+            n.id,
+            n.title,
+            n.body,
+            n.tag,
+            n.done,
+            n.pinned,
+          ),
       ]),
       Object.hashAll(_leaving),
       lastDeleted?.id,
@@ -59,7 +69,7 @@ class AppData extends ChangeNotifier {
       // "n분 후"가 매분 바뀌니까 분이 바뀌면 다시 그린다
       DateTime.now().millisecondsSinceEpoch ~/ 60000,
       Object.hashAll([
-        for (final d in ddays) Object.hash(d.id, d.name, d.date),
+        for (final d in ddays) Object.hash(identityHashCode(d), d.name, d.date),
       ]),
       GoogleCalendar.connected,
       usingRemote,
@@ -666,8 +676,13 @@ class AppData extends ChangeNotifier {
   /// 체크 모션 길이: 체크 표시(0.2초) → 잠깐 보여 줌 → 줄이 접힘
   static const checkLinger = Duration(milliseconds: 700);
 
+  /// 화면이 들고 있던 메모가 다시 받기 전 옛 객체여도 지금 목록의 것으로 바꾼다
+  Note? _current(Note note) => notes.contains(note) ? note : noteById(note.id);
+
   /// 화면을 먼저 바꾸고(낙관적 업데이트) 서버에는 뒤에서 보낸다. 실패하면 쌓아 뒀다 다시 보낸다
-  void toggle(Note note) {
+  void toggle(Note stale) {
+    final note = _current(stale);
+    if (note == null) return;
     note.done = !note.done;
     if (note.done) {
       _leaving.add(note.id);
@@ -677,8 +692,8 @@ class AppData extends ChangeNotifier {
     } else {
       _leaving.remove(note.id);
     }
-    notifyListeners();
     _push(note);
+    notifyListeners();
   }
 
   /// 새 메모를 맨 위에 넣고 돌려준다. 빈 제목이면 null.
@@ -692,31 +707,36 @@ class AppData extends ChangeNotifier {
       tag: tag ?? Note.defaultTag,
     );
     notes.insert(0, n);
-    notifyListeners();
     _push(n);
+    notifyListeners();
     return n;
   }
 
   /// 제목이나 내용을 고친다. 빈 제목은 받지 않는다.
-  void updateNote(Note note, {String? title, String? body}) {
+  void updateNote(Note stale, {String? title, String? body}) {
+    final note = _current(stale);
+    if (note == null) return;
     final t = title?.trim();
     if (t != null && t.isNotEmpty) note.title = t;
     if (body != null) note.body = body.trimRight();
-    notifyListeners();
     _push(note);
+    notifyListeners();
   }
 
-  void setTag(Note note, String tag) {
-    if (note.tag == tag) return;
+  void setTag(Note stale, String tag) {
+    final note = _current(stale);
+    if (note == null || note.tag == tag) return;
     note.tag = tag;
-    notifyListeners();
     _push(note);
+    notifyListeners();
   }
 
-  void togglePin(Note note) {
+  void togglePin(Note stale) {
+    final note = _current(stale);
+    if (note == null) return;
     note.pinned = !note.pinned;
-    notifyListeners();
     _push(note);
+    notifyListeners();
   }
 
   /// 마지막으로 지운 메모. 몇 초 동안 되돌릴 수 있다.
@@ -724,7 +744,9 @@ class AppData extends ChangeNotifier {
   int _lastDeletedIndex = 0;
   Timer? _undoTimer;
 
-  void deleteNote(Note note) {
+  void deleteNote(Note stale) {
+    final note = _current(stale);
+    if (note == null) return;
     _lastDeletedIndex = notes.indexOf(note);
     if (_lastDeletedIndex < 0) return;
     notes.removeAt(_lastDeletedIndex);
@@ -794,14 +816,22 @@ class AppData extends ChangeNotifier {
     ddays
       ..add(d)
       ..sort((a, b) => a.date.compareTo(b.date));
-    notifyListeners();
     _pushDDay(d);
+    notifyListeners();
     return d;
   }
 
-  void updateDDay(DDay before, {String? name, DateTime? date}) {
-    final i = ddays.indexOf(before);
+  /// 다시 받은 뒤라 객체가 바뀌었어도 id로 찾는다
+  int _ddayIndex(DDay d) {
+    final i = ddays.indexOf(d);
+    if (i >= 0 || d.id == null) return i;
+    return ddays.indexWhere((x) => x.id == d.id);
+  }
+
+  void updateDDay(DDay stale, {String? name, DateTime? date}) {
+    final i = _ddayIndex(stale);
     if (i < 0) return;
+    final before = ddays[i];
     final t = name?.trim();
     final after = before.copyWith(
       name: t == null || t.isEmpty ? null : t,
@@ -810,14 +840,16 @@ class AppData extends ChangeNotifier {
     ddays
       ..[i] = after
       ..sort((a, b) => a.date.compareTo(b.date));
-    notifyListeners();
     _pushDDay(after);
+    notifyListeners();
   }
 
-  void deleteDDay(DDay d) {
-    if (!ddays.remove(d)) return;
-    notifyListeners();
+  void deleteDDay(DDay stale) {
+    final i = _ddayIndex(stale);
+    if (i < 0) return;
+    final d = ddays.removeAt(i);
     _pushDDay(d, deleted: true);
+    notifyListeners();
   }
 
   void _pushDDay(DDay d, {bool deleted = false}) {

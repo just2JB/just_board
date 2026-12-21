@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../common/dash_card.dart';
+import '../common/dday_card.dart';
 import '../common/format.dart';
 import '../common/live.dart';
 import '../common/note_row.dart';
@@ -54,7 +55,12 @@ class _MobileHomeState extends State<MobileHome> {
 
   void _offerUndo() {
     final gone = AppData.instance.lastDeleted;
-    if (gone == null || identical(gone, _undoShown) || !mounted) return;
+    if (gone == null) {
+      // 되돌렸거나 시간이 지났으면 잊는다. 같은 메모를 또 지워도 다시 띄우게
+      _undoShown = null;
+      return;
+    }
+    if (identical(gone, _undoShown) || !mounted) return;
     _undoShown = gone;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -312,7 +318,8 @@ class _AddSheetState extends State<_AddSheet> {
     }
     AppData.instance.addNote(text, tag: _AddSheet.tag);
     setState(() => _added.insert(0, text.trim()));
-    _controller.clear();
+    // clear()보다 조합 중인 글자까지 확실히 비운다 (안드로이드 한글 키보드)
+    _controller.value = TextEditingValue.empty;
     _focus.requestFocus();
   }
 
@@ -487,7 +494,6 @@ class _TodayTab extends StatelessWidget {
         )
         .toList();
     final open = data.openNotes;
-    final ddays = data.ddays.where((d) => d.daysLeft(now) >= 0).take(5);
     final muted = JbText.body.copyWith(color: c.textMuted);
 
     return ListView(
@@ -578,202 +584,10 @@ class _TodayTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: JbSpace.m),
-        DashCard(
-          header: Row(
-            children: [
-              const Expanded(child: Text('D-day', style: JbText.cardTitle)),
-              IconButton(
-                key: const ValueKey('dday-add'),
-                tooltip: 'D-day 추가',
-                visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.add, size: 22, color: c.textMuted),
-                onPressed: () => showDDayEditor(context),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (ddays.isEmpty) Text('다가오는 D-day 없음', style: muted),
-              for (final d in ddays)
-                InkWell(
-                  key: ValueKey('dday-${d.id ?? d.name}'),
-                  borderRadius: BorderRadius.circular(JbRadius.button),
-                  onTap: () => showDDayEditor(context, dday: d),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            d.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: JbText.body.copyWith(color: c.text),
-                          ),
-                        ),
-                        Text(
-                          '${shortDate(d.date)}  ',
-                          style: JbText.caption.copyWith(color: c.textMuted),
-                        ),
-                        Text(
-                          dLabel(d.daysLeft(now)),
-                          style: JbText.pixel.copyWith(color: c.accent),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+        const DDayCard(),
       ],
     );
   }
-}
-
-/// D-day 넣기 · 고치기 창. [dday]가 있으면 고치기(삭제 버튼도 보인다)
-Future<void> showDDayEditor(BuildContext context, {DDay? dday}) {
-  final c = context.colors;
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: c.card,
-    showDragHandle: true,
-    builder: (context) => Padding(
-      padding: EdgeInsets.fromLTRB(
-        JbSpace.l,
-        0,
-        JbSpace.l,
-        JbSpace.l + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: _DDayEditor(dday: dday),
-    ),
-  );
-}
-
-class _DDayEditor extends StatefulWidget {
-  const _DDayEditor({this.dday});
-
-  final DDay? dday;
-
-  @override
-  State<_DDayEditor> createState() => _DDayEditorState();
-}
-
-class _DDayEditorState extends State<_DDayEditor> {
-  late final _name = TextEditingController(text: widget.dday?.name ?? '');
-  late DateTime _date =
-      widget.dday?.date ?? AppData.instance.today.add(const Duration(days: 7));
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-    );
-    if (picked != null && mounted) setState(() => _date = picked);
-  }
-
-  void _save() {
-    final data = AppData.instance;
-    if (_name.text.trim().isEmpty) return;
-    if (widget.dday case final d?) {
-      data.updateDDay(d, name: _name.text, date: _date);
-    } else {
-      data.addDDay(_name.text, _date);
-    }
-    Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final editing = widget.dday != null;
-    final left = AppData.instance.today;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          editing ? 'D-day 고치기' : 'D-day 추가',
-          style: JbText.cardTitle.copyWith(color: c.text),
-        ),
-        const SizedBox(height: JbSpace.m),
-        TextField(
-          key: const ValueKey('dday-name'),
-          controller: _name,
-          autofocus: !editing,
-          style: JbText.body.copyWith(fontSize: 15),
-          cursorColor: c.accent,
-          textInputAction: TextInputAction.done,
-          decoration: InputDecoration(
-            hintText: '이름 (예: 기말고사)',
-            hintStyle: JbText.body.copyWith(fontSize: 15, color: c.textMuted),
-            enabledBorder: _border(c.divider),
-            focusedBorder: _border(c.accent),
-          ),
-          onSubmitted: (_) => _save(),
-        ),
-        const SizedBox(height: JbSpace.m),
-        OutlinedButton.icon(
-          key: const ValueKey('dday-date'),
-          onPressed: _pickDate,
-          icon: Icon(Icons.event, size: 18, color: c.accent),
-          label: Text(
-            '${koreanDate(_date)} · ${dLabel(DDay(name: '', date: _date).daysLeft(left))}',
-            style: JbText.body.copyWith(color: c.text),
-          ),
-          style: OutlinedButton.styleFrom(
-            side: BorderSide(color: c.divider),
-            minimumSize: const Size.fromHeight(48),
-            alignment: Alignment.centerLeft,
-          ),
-        ),
-        const SizedBox(height: JbSpace.l),
-        Row(
-          children: [
-            if (editing)
-              TextButton(
-                key: const ValueKey('dday-delete'),
-                onPressed: () {
-                  AppData.instance.deleteDDay(widget.dday!);
-                  Navigator.of(context).pop();
-                },
-                style: TextButton.styleFrom(
-                  foregroundColor: c.warning,
-                  minimumSize: const Size(64, 48),
-                ),
-                child: const Text('삭제'),
-              ),
-            const Spacer(),
-            FilledButton(
-              key: const ValueKey('dday-save'),
-              onPressed: _save,
-              style: FilledButton.styleFrom(
-                backgroundColor: c.accent,
-                foregroundColor: c.background,
-                minimumSize: const Size(96, 48),
-              ),
-              child: const Text('저장'),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  OutlineInputBorder _border(Color color) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(JbRadius.card),
-    borderSide: BorderSide(color: color),
-  );
 }
 
 /// 구글 캘린더 일정이면 눌러서 고치거나 지운다 (일정 줄 [EventRow]와 같다)
@@ -973,7 +787,7 @@ class _CalendarTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const SingleChildScrollView(
     padding: EdgeInsets.fromLTRB(JbSpace.l, 0, JbSpace.l, 88),
-    child: ScheduleColumn(scroll: false),
+    child: ScheduleColumn(scroll: false, withDDays: false),
   );
 }
 

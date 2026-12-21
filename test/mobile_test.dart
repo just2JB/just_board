@@ -7,6 +7,7 @@ import 'package:just_board/dashboard/availability_view.dart';
 import 'package:just_board/dashboard/month_calendar.dart';
 import 'package:just_board/dashboard/note_detail.dart';
 import 'package:just_board/data/app_data.dart';
+import 'package:just_board/data/models.dart';
 import 'package:just_board/mobile/mobile_home.dart';
 import 'package:just_board/theme/app_theme.dart';
 
@@ -254,5 +255,73 @@ void main() {
     expect(find.byKey(const ValueKey('widget-transparency')), findsOneWidget);
     expect(find.byKey(const ValueKey('widget-color-#1E4FA8')), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  /// 서버에서 다시 받은 것처럼: 내용은 같고 객체만 새로
+  void reloadSame() {
+    final data = AppData.instance;
+    final copies = [
+      for (final n in data.notes)
+        Note(
+          id: n.id,
+          title: n.title,
+          body: n.body,
+          tag: n.tag,
+          done: n.done,
+          pinned: n.pinned,
+        ),
+    ];
+    final days = [
+      for (final d in data.ddays) DDay(id: d.id, name: d.name, date: d.date),
+    ];
+    data.notes
+      ..clear()
+      ..addAll(copies);
+    data.ddays
+      ..clear()
+      ..addAll(days);
+    data.notifyListeners();
+  }
+
+  testWidgets('폰: 다시 받은 뒤에도 체크와 밀어서 지우기가 먹는다', (tester) async {
+    final data = AppData.instance;
+    await pumpPhone(tester);
+    final title = data.openNotes.first.title;
+    reloadSame();
+    await tester.pumpAndSettle();
+
+    await tester.drag(rowOf(title), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(data.notes.any((n) => n.title == title), isFalse);
+    expect(find.text('되돌리기'), findsOneWidget);
+    await tester.tap(find.text('되돌리기'));
+    await tester.pumpAndSettle();
+
+    // 같은 메모를 한 번 더 지워도 되돌리기가 다시 뜬다
+    await tester.drag(rowOf(title), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('되돌리기'), findsOneWidget);
+    await tester.tap(find.text('되돌리기'));
+    await tester.pumpAndSettle();
+    expect(data.notes.any((n) => n.title == title), isTrue);
+  });
+
+  testWidgets('폰: 다시 받은 뒤에도 D-day를 고칠 수 있다', (tester) async {
+    final data = AppData.instance;
+    data.addDDay('다시받기 시험', data.today.add(const Duration(days: 2)));
+    await pumpPhone(tester);
+    reloadSame();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('다시받기 시험'), 200);
+    // 시트를 연 뒤에 또 다시 받아도
+    await tester.tap(find.text('다시받기 시험'));
+    await tester.pumpAndSettle();
+    reloadSame();
+    await tester.pump();
+    await tester.enterText(find.byKey(const ValueKey('dday-name')), '다시받기 끝');
+    await tester.tap(find.byKey(const ValueKey('dday-save')));
+    await tester.pumpAndSettle();
+    expect(data.ddays.map((d) => d.name), contains('다시받기 끝'));
+    data.deleteDDay(data.ddays.firstWhere((d) => d.name == '다시받기 끝'));
   });
 }
