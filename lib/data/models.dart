@@ -49,7 +49,7 @@ class Note {
     required this.id,
     required this.title,
     this.body = '',
-    this.tag = '개인',
+    this.tag = defaultTag,
     this.done = false,
     this.pinned = false,
   });
@@ -62,12 +62,22 @@ class Note {
   bool pinned;
 
   bool get hasBody => body.trim().isNotEmpty;
+
+  /// 고를 수 있는 태그. 서버에는 글자 그대로 들어간다
+  static const tags = ['학교', '만취', 'UMC', '개인'];
+  static const defaultTag = '개인';
 }
 
 class DDay {
-  const DDay({required this.name, required this.date});
+  const DDay({required this.name, required this.date, this.id});
+
+  /// 서버(reminders) 행 id. 예시 데이터는 null
+  final String? id;
   final String name;
   final DateTime date;
+
+  DDay copyWith({String? name, DateTime? date}) =>
+      DDay(id: id, name: name ?? this.name, date: date ?? this.date);
 
   int daysLeft(DateTime today) {
     final a = DateTime(today.year, today.month, today.day);

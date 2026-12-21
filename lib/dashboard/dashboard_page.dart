@@ -8,9 +8,10 @@ import '../common/fade_in.dart';
 import '../common/format.dart';
 import '../common/live.dart';
 import '../common/note_row.dart';
+import '../common/tag_chips.dart';
 import '../common/swipe_nav.dart';
 import '../data/models.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_mode.dart';
@@ -33,7 +34,7 @@ class DashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
 
     return ColoredBox(
       color: c.background,
@@ -150,7 +151,7 @@ class _TitleBar extends StatelessWidget {
                       // 오프라인이거나 못 보낸 변경이 있으면 구름 아이콘.
                       // 마우스 올리면 이유, 누르면 바로 다시 연결해 본다
                       _live((context) {
-                        final data = SampleData.instance;
+                        final data = AppData.instance;
                         final status = data.syncStatus;
                         if (status == null) return const SizedBox.shrink();
                         final pending = data.pendingCount;
@@ -278,7 +279,7 @@ class _RefreshButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => live((context) {
-    final data = SampleData.instance;
+    final data = AppData.instance;
     if (!data.refreshing) {
       return _BarButton(
         icon: Icons.refresh,
@@ -310,7 +311,7 @@ class _AnalysisCard extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
 
     return Container(
       decoration: BoxDecoration(
@@ -331,7 +332,7 @@ class _AnalysisCard extends StatelessWidget {
     );
   }
 
-  Widget _content(BuildContext context, SampleData data) {
+  Widget _content(BuildContext context, AppData data) {
     final c = context.colors;
     final a = data.analysis;
     final muted = JbText.caption.copyWith(color: c.textMuted);
@@ -429,7 +430,7 @@ class _AnalysisFabState extends State<_AnalysisFab> {
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final motion = JbMotion.of(context, JbMotion.memo);
 
     return MouseRegion(
@@ -579,7 +580,7 @@ class _ScheduleCard extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final day = data.selectedDay;
     final events = data.eventsOn(day);
     final next = data.isViewingToday ? data.nextEvent : null;
@@ -751,7 +752,7 @@ class EventRow extends StatelessWidget {
     final color = (past || dim) ? c.textMuted : c.text;
     final row = _row(context, c, color);
     // 구글 캘린더 일정은 눌러서 고치거나 지운다
-    if (!SampleData.instance.canEdit(event)) return row;
+    if (!AppData.instance.canEdit(event)) return row;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
@@ -865,7 +866,7 @@ class _NotesCardState extends State<_NotesCard> {
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
 
     return DashCard(
       title: '메모',
@@ -899,7 +900,7 @@ class _NotesCardState extends State<_NotesCard> {
     );
   }
 
-  Widget _row(SampleData data, Note n) => NoteRow(
+  Widget _row(AppData data, Note n) => NoteRow(
     key: ValueKey(n.id),
     note: n,
     rank: data.rankOf(n),
@@ -929,7 +930,16 @@ class _MemoPaneState extends State<_MemoPane> {
   bool _showDone = false;
 
   @override
+  void initState() {
+    super.initState();
+    noteFilter.addListener(_refilter);
+  }
+
+  void _refilter() => setState(() {});
+
+  @override
   void dispose() {
+    noteFilter.removeListener(_refilter);
     _controller.dispose();
     super.dispose();
   }
@@ -946,14 +956,15 @@ class _MemoPaneState extends State<_MemoPane> {
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final id = _selectedId;
     final selected = id == null ? null : data.noteById(id);
     final shownId = _shownId;
     final shown = shownId == null ? null : data.noteById(shownId);
     final motion = JbMotion.of(context, JbMotion.open);
-    final open = data.openNotes;
-    final done = data.doneNotes;
+    final tag = noteFilter.value;
+    final open = filterByTag(data.openNotes, tag);
+    final done = filterByTag(data.doneNotes, tag);
     final muted = JbText.body.copyWith(color: c.textMuted);
 
     return LayoutBuilder(
@@ -964,7 +975,19 @@ class _MemoPaneState extends State<_MemoPane> {
         final list = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('메모', style: JbText.cardTitle),
+            Row(
+              children: [
+                const Text('메모', style: JbText.cardTitle),
+                const SizedBox(width: JbSpace.m),
+                Expanded(
+                  child: TagChips(
+                    withAll: true,
+                    selected: tag,
+                    onPick: (t) => noteFilter.value = t,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: JbSpace.s),
             Expanded(
               child: ListView(
@@ -973,7 +996,10 @@ class _MemoPaneState extends State<_MemoPane> {
                   if (open.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(JbSpace.s),
-                      child: Text('남은 할 일 없음', style: muted),
+                      child: Text(
+                        tag == null ? '남은 할 일 없음' : '$tag 할 일 없음',
+                        style: muted,
+                      ),
                     ),
                   if (done.isNotEmpty) ...[
                     DoneToggle(
@@ -1006,8 +1032,9 @@ class _MemoPaneState extends State<_MemoPane> {
               padding: EdgeInsets.only(right: selected == null ? 64 : 0),
               child: NewNoteField(
                 controller: _controller,
+                // 태그로 거르고 있으면 새 메모도 그 태그로
                 onSubmitted: (text) {
-                  final n = data.addNote(text);
+                  final n = data.addNote(text, tag: tag);
                   _controller.clear();
                   if (n != null) _select(n);
                 },
@@ -1081,12 +1108,13 @@ class _MemoPaneState extends State<_MemoPane> {
   }
 
   /// 메모 한 줄과 그 아래 얇은 선
-  List<Widget> _line(SampleData data, Note n, Note? selected) => [
+  List<Widget> _line(AppData data, Note n, Note? selected) => [
     NoteRow(
       key: ValueKey(n.id),
       note: n,
       rank: data.rankOf(n),
       selected: n.id == selected?.id,
+      showTag: noteFilter.value == null,
       onSelect: () => _select(n),
       onToggle: () => data.toggle(n),
       onEdit: ({title, body}) => data.updateNote(n, title: title, body: body),
@@ -1160,7 +1188,7 @@ class UndoBar extends StatelessWidget {
             ),
           ),
           TextButton(
-            onPressed: SampleData.instance.undoDelete,
+            onPressed: AppData.instance.undoDelete,
             style: TextButton.styleFrom(
               foregroundColor: c.accent,
               visualDensity: VisualDensity.compact,

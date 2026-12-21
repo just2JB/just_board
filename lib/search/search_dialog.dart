@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../common/format.dart';
 import '../data/models.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
@@ -29,7 +29,7 @@ class _SearchDialogState extends State<_SearchDialog> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final notes = data.searchNotes(_query);
     final events = data.searchEvents(_query);
 
@@ -193,7 +193,7 @@ class _EventResult extends StatelessWidget {
         if (event.location != null) event.location!,
       ].join(' · '),
       onTap: () {
-        SampleData.instance.selectDay(event.start);
+        AppData.instance.selectDay(event.start);
         Navigator.of(context).pop();
       },
     );

@@ -5,7 +5,7 @@ import '../common/dash_card.dart';
 import '../common/fade_in.dart';
 import '../common/live.dart';
 import '../common/swipe_nav.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
@@ -19,7 +19,7 @@ class MonthCalendar extends StatefulWidget {
 }
 
 class _MonthCalendarState extends State<MonthCalendar> {
-  late DateTime _month = _firstOf(SampleData.instance.selectedDay);
+  late DateTime _month = _firstOf(AppData.instance.selectedDay);
 
   static DateTime _firstOf(DateTime d) => DateTime(d.year, d.month);
 
@@ -33,7 +33,7 @@ class _MonthCalendarState extends State<MonthCalendar> {
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final today = data.today;
     // 다른 곳(검색, 일정 페이저)에서 날짜를 바꾸면 그 달로 따라간다.
     if (_lastSelected != data.selectedDay) {
@@ -152,7 +152,7 @@ class _DayCellState extends State<_DayCell> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final day = widget.day;
     final isToday = widget.isToday;
     final eventCount = data.eventsOn(day).length;

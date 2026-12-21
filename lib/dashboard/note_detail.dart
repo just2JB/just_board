@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../app/platform.dart';
 import '../common/link_card.dart';
 import '../common/links.dart';
 import '../common/markdown_editing.dart';
+import '../common/tag_chips.dart';
 import '../data/models.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
@@ -32,7 +34,7 @@ class _NoteDetailState extends State<NoteDetail> {
   final _bodyFocus = FocusNode();
   Timer? _saveTimer;
 
-  SampleData get _data => SampleData.instance;
+  AppData get _data => AppData.instance;
 
   @override
   void initState() {
@@ -146,6 +148,12 @@ class _NoteDetailState extends State<NoteDetail> {
           ],
         ),
         const SizedBox(height: JbSpace.s),
+        TagChips(
+          key: const ValueKey('note-tag'),
+          selected: note.tag,
+          onPick: (t) => _data.setTag(note, t ?? Note.defaultTag),
+        ),
+        const SizedBox(height: JbSpace.s),
         Divider(height: 1, color: c.divider),
         const SizedBox(height: JbSpace.m),
         Expanded(
@@ -191,9 +199,14 @@ class _IconAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    icon: Icon(icon, size: 16, color: context.colors.textMuted),
+    // 폰에서는 손가락으로 누르기 좋게 아이콘 22, 누르는 칸 48
+    icon: Icon(
+      icon,
+      size: isDesktop ? 16 : 22,
+      color: context.colors.textMuted,
+    ),
     tooltip: tooltip,
-    visualDensity: VisualDensity.compact,
+    visualDensity: isDesktop ? VisualDensity.compact : VisualDensity.standard,
     onPressed: onTap,
   );
 }

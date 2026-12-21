@@ -5,7 +5,7 @@ import '../app/voice.dart';
 import '../common/format.dart';
 import '../data/event_guess.dart';
 import '../data/models.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
@@ -61,8 +61,8 @@ class _QuickAddState extends State<QuickAdd> {
     });
     var ok = false;
     try {
-      await SampleData.instance.addEvent(e);
-      SampleData.instance.selectDay(e.start);
+      await AppData.instance.addEvent(e);
+      AppData.instance.selectDay(e.start);
       _done = '추가했어: ${e.title}';
       _draft = null;
       _heard = null;
@@ -90,8 +90,8 @@ class _QuickAddState extends State<QuickAdd> {
 
   /// 빈 칸: 보고 있는 날, 오늘이면 다음 정각 / 다른 날이면 10시
   EventDraft _blank(DateTime now) {
-    final day = SampleData.instance.selectedDay;
-    final today = SampleData.dateOnly(now) == day;
+    final day = AppData.instance.selectedDay;
+    final today = AppData.dateOnly(now) == day;
     final start = today && now.hour < 23 ? (now.hour + 1) * 60 : 10 * 60;
     return EventDraft(title: '', date: day, start: start);
   }
@@ -138,7 +138,7 @@ class _QuickAddState extends State<QuickAdd> {
       _draft = guessEvent(
         t,
         DateTime.now(),
-        fallbackDay: SampleData.instance.selectedDay,
+        fallbackDay: AppData.instance.selectedDay,
       );
       _draftKey++;
     });

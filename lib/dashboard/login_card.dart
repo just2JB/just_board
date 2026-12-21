@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../common/dash_card.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
@@ -35,7 +35,7 @@ class _LoginCardState extends State<LoginCard> {
       _error = null;
     });
     try {
-      await SampleData.instance.signIn(_email.text, _password.text);
+      await AppData.instance.signIn(_email.text, _password.text);
     } on AuthException catch (e) {
       _error = e.message == 'Invalid login credentials'
           ? '이메일이나 비밀번호가 틀렸어'

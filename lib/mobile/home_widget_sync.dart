@@ -9,7 +9,7 @@ import 'package:home_widget/home_widget.dart';
 import '../common/widget_palette.dart';
 import '../data/models.dart';
 import '../data/remote.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 
 /// 안드로이드 홈 화면 위젯(오늘 일정 · 할 일)에 데이터를 넘긴다.
 ///
@@ -44,7 +44,7 @@ class HomeWidgetSync {
   /// 폰에서만 켠다. 노트북과 테스트에서는 아무것도 안 한다
   static void start() {
     if (kIsWeb || !Platform.isAndroid) return;
-    SampleData.instance.addListener(_changed);
+    AppData.instance.addListener(_changed);
     _changed();
     unawaited(
       _safe(() => HomeWidget.registerInteractivityCallback(widgetTapped)),
@@ -124,7 +124,7 @@ class HomeWidgetSync {
     final added = await HomeWidget.getWidgetData<String>(_newKey);
     if (added != null && added != '[]') {
       await HomeWidget.saveWidgetData<String>(_newKey, '[]');
-      final data = SampleData.instance;
+      final data = AppData.instance;
       for (final m
           in (jsonDecode(added) as List).cast<Map<String, dynamic>>()) {
         final id = m['id'] as String;
@@ -135,7 +135,7 @@ class HomeWidgetSync {
     final raw = await HomeWidget.getWidgetData<String>(_doneKey);
     if (raw == null || raw == '[]') return;
     await HomeWidget.saveWidgetData<String>(_doneKey, '[]');
-    final data = SampleData.instance;
+    final data = AppData.instance;
     for (final id in (jsonDecode(raw) as List).cast<String>()) {
       final note = data.noteById(id);
       if (note != null && !note.done) data.toggle(note);
@@ -157,7 +157,7 @@ class HomeWidgetSync {
   }
 
   static Future<void> _push() async {
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final json = jsonEncode(snapshot(data, DateTime.now()));
     if (json == _last) return; // 1분마다 시계만 바뀐 경우
     _last = json;
@@ -180,8 +180,8 @@ class HomeWidgetSync {
 
   /// 위젯에 넘길 내용. 시각은 epoch 밀리초
   @visibleForTesting
-  static Map<String, dynamic> snapshot(SampleData data, DateTime now) {
-    final today = SampleData.dateOnly(now);
+  static Map<String, dynamic> snapshot(AppData data, DateTime now) {
+    final today = AppData.dateOnly(now);
     final open = data.sortedNotes.where((n) => !n.done).toList();
     Map<String, dynamic> event(CalendarEvent e) => {
       's': e.start.millisecondsSinceEpoch,
@@ -219,7 +219,7 @@ class HomeWidgetSync {
   /// 'days'의 키는 start에서 며칠 뒤인지, 값은 일정 수(n)와 앞의 몇 개 제목(e: [제목, 종류]).
   /// 종류 0은 시간 있는 일정, 1은 하루 종일, 2는 디데이. 위젯에서 ‹ ›로 이 범위를 넘겨 본다
   @visibleForTesting
-  static Map<String, dynamic> calendar(SampleData data, DateTime now) {
+  static Map<String, dynamic> calendar(AppData data, DateTime now) {
     final start = DateTime(now.year, now.month - 1);
     final end = DateTime(now.year, now.month + 4); // 석 달 뒤 달의 다음 달 1일
     final days = <String, dynamic>{};
@@ -228,7 +228,7 @@ class HomeWidgetSync {
       if (!d.isBefore(end)) break;
       final chips = [
         for (final dd in data.ddays)
-          if (SampleData.dateOnly(dd.date) == d) [dd.name, 2],
+          if (AppData.dateOnly(dd.date) == d) [dd.name, 2],
         for (final e in data.eventsOn(d)) [e.title, e.allDay ? 1 : 0],
       ];
       if (chips.isEmpty) continue;
@@ -239,8 +239,8 @@ class HomeWidgetSync {
 
   /// 위젯을 다시 그릴 시각: 오늘 일정이 끝나는 때와 자정
   @visibleForTesting
-  static List<DateTime> refreshTimes(SampleData data, DateTime now) {
-    final today = SampleData.dateOnly(now);
+  static List<DateTime> refreshTimes(AppData data, DateTime now) {
+    final today = AppData.dateOnly(now);
     final midnight = DateTime(today.year, today.month, today.day + 1);
     final ends = {
       for (final e in data.eventsOn(today))

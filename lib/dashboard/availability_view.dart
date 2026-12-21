@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../common/format.dart';
 import '../data/availability.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
@@ -25,11 +25,11 @@ class _AvailabilityDialog extends StatefulWidget {
 }
 
 class _AvailabilityDialogState extends State<_AvailabilityDialog> {
-  late DateTime _monday = mondayOf(SampleData.instance.selectedDay);
+  late DateTime _monday = mondayOf(AppData.instance.selectedDay);
   bool _copied = false;
 
   List<DayAvailability> _week() {
-    final data = SampleData.instance;
+    final data = AppData.instance;
     return [
       for (var i = 0; i < 7; i++)
         () {

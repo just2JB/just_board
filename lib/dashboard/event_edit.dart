@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/event_guess.dart';
 import '../data/models.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import 'quick_add.dart';
@@ -51,11 +51,11 @@ class _EventEditDialogState extends State<_EventEditDialog> {
   }
 
   Future<bool> _save(CalendarEvent after) => _run(() async {
-    await SampleData.instance.updateEvent(widget.event, after);
-    SampleData.instance.selectDay(after.start);
+    await AppData.instance.updateEvent(widget.event, after);
+    AppData.instance.selectDay(after.start);
   });
 
-  void _delete() => _run(() => SampleData.instance.deleteEvent(widget.event));
+  void _delete() => _run(() => AppData.instance.deleteEvent(widget.event));
 
   @override
   Widget build(BuildContext context) {

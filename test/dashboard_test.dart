@@ -8,7 +8,7 @@ import 'package:just_board/common/markdown_editing.dart';
 import 'package:just_board/common/note_row.dart';
 import 'package:just_board/dashboard/dashboard_page.dart';
 import 'package:just_board/dashboard/note_detail.dart';
-import 'package:just_board/data/sample_data.dart';
+import 'package:just_board/data/app_data.dart';
 import 'package:just_board/theme/app_theme.dart';
 
 void main() {
@@ -46,7 +46,7 @@ void main() {
     expect(tester.takeException(), isNull);
 
     // 다른 달로 날짜를 옮기면 달력도 따라간다.
-    SampleData.instance.selectDay(DateTime(2026, 12, 3));
+    AppData.instance.selectDay(DateTime(2026, 12, 3));
     await tester.pump();
     expect(find.text('2026년 12월'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -56,7 +56,7 @@ void main() {
     tester.view.physicalSize = const Size(1100, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final done = SampleData.instance.noteById('n5')!.title;
+    final done = AppData.instance.noteById('n5')!.title;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -75,7 +75,7 @@ void main() {
     tester.view.physicalSize = const Size(1100, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final note = data.noteById('n3')!; // 알고리즘 복습, 내용 없음
 
     await tester.pumpWidget(
@@ -158,7 +158,7 @@ void main() {
     tester.view.physicalSize = const Size(800, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final note = SampleData.instance.noteById('n2')!;
+    final note = AppData.instance.noteById('n2')!;
 
     await tester.pumpWidget(
       MaterialApp(

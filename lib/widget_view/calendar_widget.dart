@@ -10,7 +10,7 @@ import '../common/widget_palette.dart';
 import '../dashboard/dashboard_page.dart' show EventRow;
 import '../dashboard/quick_add.dart';
 import '../data/models.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import 'mini_widget.dart';
@@ -30,7 +30,7 @@ class CalendarWidget extends StatefulWidget {
 }
 
 class _CalendarWidgetState extends State<CalendarWidget> {
-  final _data = SampleData.instance;
+  final _data = AppData.instance;
   late DateTime _month = _firstOf(_data.selectedDay);
   DateTime? _lastSelected;
 
@@ -142,7 +142,7 @@ class _MonthGrid extends StatelessWidget {
   const _MonthGrid({required this.month, required this.data});
 
   final DateTime month;
-  final SampleData data;
+  final AppData data;
 
   @override
   Widget build(BuildContext context) {
@@ -205,7 +205,7 @@ class _Cell extends StatefulWidget {
 
   final DateTime day;
   final bool inMonth;
-  final SampleData data;
+  final AppData data;
 
   @override
   State<_Cell> createState() => _CellState();
@@ -410,7 +410,7 @@ class _EventChip extends StatelessWidget {
 class _SidePane extends StatelessWidget {
   const _SidePane({required this.data});
 
-  final SampleData data;
+  final AppData data;
 
   static const _maxNotes = 8;
 

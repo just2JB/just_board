@@ -6,13 +6,14 @@ import '../common/dash_card.dart';
 import '../common/format.dart';
 import '../common/live.dart';
 import '../common/note_row.dart';
+import '../common/tag_chips.dart';
 import '../dashboard/dashboard_page.dart';
 import '../dashboard/event_edit.dart';
 import '../dashboard/login_card.dart';
 import '../dashboard/note_detail.dart';
 import '../dashboard/quick_add.dart';
 import '../data/models.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_mode.dart';
@@ -37,19 +38,48 @@ class _MobileHomeState extends State<MobileHome> {
     super.initState();
     // 달력 위젯의 + 버튼: 앱을 열면서 바로 추가 창을 띄운다
     _widgetTaps = HomeWidgetSync.launches().listen(_fromWidget);
+    AppData.instance.part(DataPart.notes).addListener(_offerUndo);
   }
 
   @override
   void dispose() {
     _widgetTaps?.cancel();
+    AppData.instance.part(DataPart.notes).removeListener(_offerUndo);
     super.dispose();
+  }
+
+  /// 어느 화면에서 지우든(밀기, 메모 화면 휴지통) 아래에 되돌리기를 띄운다.
+  /// 메모 화면이 닫혀도 남도록 앱 전체 스낵바로
+  Note? _undoShown;
+
+  void _offerUndo() {
+    final gone = AppData.instance.lastDeleted;
+    if (gone == null || identical(gone, _undoShown) || !mounted) return;
+    _undoShown = gone;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const ValueKey('undo-snack'),
+          content: Text(
+            '"${gone.title}" 삭제함',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: '되돌리기',
+            onPressed: AppData.instance.undoDelete,
+          ),
+        ),
+      );
   }
 
   void _fromWidget(Uri? uri) {
     if (uri?.host == 'open') return _openFromWidget(uri!.queryParameters['id']);
     if (uri?.host != 'add' || !mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !SampleData.instance.needsLogin) _showAddSheet(context);
+      if (mounted && !AppData.instance.needsLogin) _showAddSheet(context);
     });
   }
 
@@ -57,7 +87,7 @@ class _MobileHomeState extends State<MobileHome> {
   /// 앱이 막 켜졌으면 메모를 다 받을 때까지(최대 10초) 기다렸다가 연다
   void _openFromWidget(String? id) {
     if (id == null) return;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     void tryOpen() {
       final note = data.noteById(id);
       if (note == null || !mounted) return;
@@ -78,11 +108,13 @@ class _MobileHomeState extends State<MobileHome> {
   }
 
   @override
-  Widget build(BuildContext context) => live(_build);
+  // 맨 위 틀은 로그인 · 동기화 표시만 듣는다. 탭 안은 탭마다 따로 듣는다
+  Widget build(BuildContext context) =>
+      live(_build, on: const {DataPart.account, DataPart.sync});
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
 
     if (data.needsLogin) {
       return Scaffold(
@@ -96,9 +128,13 @@ class _MobileHomeState extends State<MobileHome> {
         backgroundColor: c.background,
         surfaceTintColor: Colors.transparent,
         titleSpacing: JbSpace.l,
-        title: Text(
-          koreanDate(DateTime.now()),
-          style: JbText.cardTitle.copyWith(color: c.text),
+        // 날짜는 자정에 바뀌니까 시계(일정 부분)를 따로 듣는다
+        title: live(
+          (context) => Text(
+            koreanDate(DateTime.now()),
+            style: JbText.cardTitle.copyWith(fontSize: 17, color: c.text),
+          ),
+          on: const {DataPart.schedule},
         ),
         actions: [
           // 오프라인이거나 못 보낸 변경이 있으면 주황 구름 (노트북 제목 줄과 같다).
@@ -189,39 +225,40 @@ class _NotePage extends StatelessWidget {
   final String id;
 
   @override
-  Widget build(BuildContext context) => live((context) {
-    final c = context.colors;
-    final note = SampleData.instance.noteById(id);
-    if (note == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) Navigator.of(context).maybePop();
-      });
-    }
-    return Scaffold(
-      backgroundColor: c.background,
-      appBar: AppBar(
-        backgroundColor: c.background,
-        surfaceTintColor: Colors.transparent,
-        iconTheme: IconThemeData(color: c.textMuted),
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            JbSpace.l,
-            0,
-            JbSpace.l,
-            JbSpace.l,
+  Widget build(BuildContext context) =>
+      live(on: const {DataPart.notes}, (context) {
+        final c = context.colors;
+        final note = AppData.instance.noteById(id);
+        if (note == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) Navigator.of(context).maybePop();
+          });
+        }
+        return Scaffold(
+          backgroundColor: c.background,
+          appBar: AppBar(
+            backgroundColor: c.background,
+            surfaceTintColor: Colors.transparent,
+            iconTheme: IconThemeData(color: c.textMuted),
           ),
-          child: note == null
-              ? const SizedBox.shrink()
-              : NoteDetail(key: ValueKey(note.id), note: note),
-        ),
-      ),
-    );
-  });
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                JbSpace.l,
+                0,
+                JbSpace.l,
+                JbSpace.l,
+              ),
+              child: note == null
+                  ? const SizedBox.shrink()
+                  : NoteDetail(key: ValueKey(note.id), note: note),
+            ),
+          ),
+        );
+      });
 }
 
-/// 추가 버튼: 메모 한 줄, 또는 일정 추가 (구글 캘린더가 연결돼 있을 때).
+/// 추가 버튼: 메모 여러 개를 연달아, 또는 일정 추가 (구글 캘린더가 연결돼 있을 때).
 Future<void> _showAddSheet(BuildContext context) {
   final c = context.colors;
   return showModalBottomSheet<void>(
@@ -244,24 +281,45 @@ Future<void> _showAddSheet(BuildContext context) {
 class _AddSheet extends StatefulWidget {
   const _AddSheet();
 
+  /// 마지막으로 고른 태그. 다음에 열어도 그대로
+  static String tag = Note.defaultTag;
+
   @override
   State<_AddSheet> createState() => _AddSheetState();
 }
 
 class _AddSheetState extends State<_AddSheet> {
   final _controller = TextEditingController();
+  final _focus = FocusNode();
   bool _event = false;
+
+  /// 이번에 연달아 넣은 메모 제목 (최근 것이 위)
+  final List<String> _added = [];
 
   @override
   void dispose() {
     _controller.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  /// Enter: 넣고 칸을 비운 채 키보드를 그대로 둔다. 빈 칸에서 Enter면 닫는다
+  void _submit() {
+    final text = _controller.text;
+    if (text.trim().isEmpty) {
+      Navigator.of(context).pop();
+      return;
+    }
+    AppData.instance.addNote(text, tag: _AddSheet.tag);
+    setState(() => _added.insert(0, text.trim()));
+    _controller.clear();
+    _focus.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -275,31 +333,74 @@ class _AddSheetState extends State<_AddSheet> {
             ],
             selected: {_event},
             showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+            ),
             onSelectionChanged: (s) => setState(() => _event = s.first),
           ),
           const SizedBox(height: JbSpace.m),
         ],
         if (_event)
           const QuickAdd(key: ValueKey('quick-add'), startOpen: true)
-        else
+        else ...[
           TextField(
             key: const ValueKey('add-note'),
             controller: _controller,
+            focusNode: _focus,
             autofocus: true,
-            style: JbText.body.copyWith(fontSize: 15),
+            style: JbText.body.copyWith(fontSize: 16),
             cursorColor: c.accent,
-            textInputAction: TextInputAction.done,
+            textInputAction: TextInputAction.send,
             decoration: InputDecoration(
-              hintText: '새 메모',
-              hintStyle: JbText.body.copyWith(fontSize: 15, color: c.textMuted),
+              hintText: _added.isEmpty ? '새 메모' : '이어서 쓰기 (빈 칸에서 완료하면 닫힘)',
+              hintStyle: JbText.body.copyWith(fontSize: 16, color: c.textMuted),
               enabledBorder: _border(c.divider),
               focusedBorder: _border(c.accent),
+              suffixIcon: IconButton(
+                key: const ValueKey('add-note-send'),
+                tooltip: '넣기',
+                icon: Icon(Icons.arrow_upward, color: c.accent),
+                onPressed: _submit,
+              ),
             ),
-            onSubmitted: (text) {
-              data.addNote(text);
-              Navigator.of(context).pop();
-            },
+            // 키보드가 내려가지 않게 Enter 기본 동작(포커스 풀기)을 막는다
+            onEditingComplete: () {},
+            onSubmitted: (_) => _submit(),
           ),
+          const SizedBox(height: JbSpace.m),
+          TagChips(
+            selected: _AddSheet.tag,
+            onPick: (t) => setState(() => _AddSheet.tag = t ?? Note.defaultTag),
+          ),
+          if (_added.isNotEmpty) ...[
+            const SizedBox(height: JbSpace.m),
+            Text(
+              '${_added.length}개 넣음',
+              style: JbText.caption.copyWith(color: c.textMuted),
+            ),
+            for (final t in _added.take(3))
+              Padding(
+                padding: const EdgeInsets.only(top: JbSpace.xs),
+                child: Row(
+                  children: [
+                    Icon(Icons.check, size: 16, color: c.textMuted),
+                    const SizedBox(width: JbSpace.s),
+                    Expanded(
+                      child: Text(
+                        t,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: JbText.body.copyWith(
+                          fontSize: 14,
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
       ],
     );
   }
@@ -307,6 +408,56 @@ class _AddSheetState extends State<_AddSheet> {
   OutlineInputBorder _border(Color color) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(JbRadius.card),
     borderSide: BorderSide(color: color),
+  );
+}
+
+/// 할 일 한 줄: 누르면 전체 화면, 오른쪽으로 밀면 완료, 왼쪽으로 밀면 삭제.
+/// 오늘 탭과 메모 탭이 같이 쓴다. 지우면 아래에 되돌리기가 뜬다
+Widget _swipeNote(BuildContext context, Note n, {bool showTag = false}) {
+  final data = AppData.instance;
+  final c = context.colors;
+  Widget hint(IconData icon, String label, Alignment alignment) => Container(
+    alignment: alignment,
+    padding: const EdgeInsets.symmetric(horizontal: JbSpace.l),
+    color: c.accent.withValues(alpha: 0.15),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: c.accent),
+        const SizedBox(width: JbSpace.xs),
+        Text(label, style: JbText.body.copyWith(color: c.accent)),
+      ],
+    ),
+  );
+
+  return Dismissible(
+    key: ValueKey('swipe-${n.id}'),
+    background: hint(
+      n.done ? Icons.undo : Icons.check,
+      n.done ? '되살리기' : '완료',
+      Alignment.centerLeft,
+    ),
+    secondaryBackground: hint(
+      Icons.delete_outline,
+      '삭제',
+      Alignment.centerRight,
+    ),
+    confirmDismiss: (dir) async {
+      // 완료는 줄이 제자리로 돌아온 뒤 완료 칸으로 옮겨 간다
+      if (dir == DismissDirection.startToEnd) {
+        data.toggle(n);
+        return false;
+      }
+      return true;
+    },
+    onDismissed: (_) => data.deleteNote(n),
+    child: NoteRow(
+      note: n,
+      rank: data.rankOf(n),
+      showTag: showTag,
+      onToggle: () => data.toggle(n),
+      onSelect: () => openNote(context, n),
+    ),
   );
 }
 
@@ -320,11 +471,14 @@ class _TodayTab extends StatelessWidget {
   static const _maxNotes = 5;
 
   @override
-  Widget build(BuildContext context) => live(_build);
+  Widget build(BuildContext context) => live(
+    _build,
+    on: const {DataPart.notes, DataPart.schedule, DataPart.account},
+  );
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final now = DateTime.now();
     final next = data.nextEvent;
     final rest = data
@@ -336,7 +490,7 @@ class _TodayTab extends StatelessWidget {
         )
         .toList();
     final open = data.openNotes;
-    final ddays = data.ddays.where((d) => d.daysLeft(now) >= 0).take(3);
+    final ddays = data.ddays.where((d) => d.daysLeft(now) >= 0).take(5);
     final muted = JbText.body.copyWith(color: c.textMuted);
 
     return ListView(
@@ -354,7 +508,7 @@ class _TodayTab extends StatelessWidget {
             ),
             style: OutlinedButton.styleFrom(
               side: BorderSide(color: c.divider),
-              minimumSize: const Size.fromHeight(44),
+              minimumSize: const Size.fromHeight(48),
             ),
           ),
           const SizedBox(height: JbSpace.m),
@@ -381,7 +535,7 @@ class _TodayTab extends StatelessWidget {
                               : timeUntil(next.start, now),
                           if (next.location != null) next.location!,
                         ].join(' · '),
-                        style: JbText.caption.copyWith(color: c.accent),
+                        style: JbText.body.copyWith(color: c.accent),
                       ),
                     ],
                   ),
@@ -407,35 +561,50 @@ class _TodayTab extends StatelessWidget {
             children: [
               if (open.isEmpty) Text('남은 할 일 없음', style: muted),
               for (final n in open.take(_maxNotes))
-                NoteRow(
+                KeyedSubtree(
                   key: ValueKey(n.id),
-                  note: n,
-                  rank: data.rankOf(n),
-                  onToggle: () => data.toggle(n),
-                  onSelect: () => openNote(context, n),
+                  child: _swipeNote(context, n),
                 ),
               if (open.length > _maxNotes)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
                     onPressed: onMoreNotes,
-                    style: TextButton.styleFrom(foregroundColor: c.accent),
+                    style: TextButton.styleFrom(
+                      foregroundColor: c.accent,
+                      minimumSize: const Size(0, 44),
+                    ),
                     child: Text('+${open.length - _maxNotes}개 더 보기'),
                   ),
                 ),
             ],
           ),
         ),
-        if (ddays.isNotEmpty) ...[
-          const SizedBox(height: JbSpace.m),
-          DashCard(
-            title: 'D-day',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final d in ddays)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
+        const SizedBox(height: JbSpace.m),
+        DashCard(
+          header: Row(
+            children: [
+              const Expanded(child: Text('D-day', style: JbText.cardTitle)),
+              IconButton(
+                key: const ValueKey('dday-add'),
+                tooltip: 'D-day 추가',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.add, size: 22, color: c.textMuted),
+                onPressed: () => showDDayEditor(context),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (ddays.isEmpty) Text('다가오는 D-day 없음', style: muted),
+              for (final d in ddays)
+                InkWell(
+                  key: ValueKey('dday-${d.id ?? d.name}'),
+                  borderRadius: BorderRadius.circular(JbRadius.button),
+                  onTap: () => showDDayEditor(context, dday: d),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
                     child: Row(
                       children: [
                         Expanded(
@@ -443,28 +612,182 @@ class _TodayTab extends StatelessWidget {
                             d.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: JbText.body.copyWith(color: c.text),
+                            style: JbText.body.copyWith(
+                              fontSize: 15,
+                              color: c.text,
+                            ),
                           ),
                         ),
                         Text(
+                          '${shortDate(d.date)}  ',
+                          style: JbText.caption.copyWith(color: c.textMuted),
+                        ),
+                        Text(
                           dLabel(d.daysLeft(now)),
-                          style: JbText.pixel.copyWith(color: c.accent),
+                          style: JbText.pixel.copyWith(
+                            fontSize: 14,
+                            color: c.accent,
+                          ),
                         ),
                       ],
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
-        ],
+        ),
       ],
     );
   }
 }
 
+/// D-day 넣기 · 고치기 창. [dday]가 있으면 고치기(삭제 버튼도 보인다)
+Future<void> showDDayEditor(BuildContext context, {DDay? dday}) {
+  final c = context.colors;
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: c.card,
+    showDragHandle: true,
+    builder: (context) => Padding(
+      padding: EdgeInsets.fromLTRB(
+        JbSpace.l,
+        0,
+        JbSpace.l,
+        JbSpace.l + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: _DDayEditor(dday: dday),
+    ),
+  );
+}
+
+class _DDayEditor extends StatefulWidget {
+  const _DDayEditor({this.dday});
+
+  final DDay? dday;
+
+  @override
+  State<_DDayEditor> createState() => _DDayEditorState();
+}
+
+class _DDayEditorState extends State<_DDayEditor> {
+  late final _name = TextEditingController(text: widget.dday?.name ?? '');
+  late DateTime _date =
+      widget.dday?.date ?? AppData.instance.today.add(const Duration(days: 7));
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null && mounted) setState(() => _date = picked);
+  }
+
+  void _save() {
+    final data = AppData.instance;
+    if (_name.text.trim().isEmpty) return;
+    if (widget.dday case final d?) {
+      data.updateDDay(d, name: _name.text, date: _date);
+    } else {
+      data.addDDay(_name.text, _date);
+    }
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final editing = widget.dday != null;
+    final left = AppData.instance.today;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          editing ? 'D-day 고치기' : 'D-day 추가',
+          style: JbText.cardTitle.copyWith(fontSize: 16, color: c.text),
+        ),
+        const SizedBox(height: JbSpace.m),
+        TextField(
+          key: const ValueKey('dday-name'),
+          controller: _name,
+          autofocus: !editing,
+          style: JbText.body.copyWith(fontSize: 16),
+          cursorColor: c.accent,
+          textInputAction: TextInputAction.done,
+          decoration: InputDecoration(
+            hintText: '이름 (예: 기말고사)',
+            hintStyle: JbText.body.copyWith(fontSize: 16, color: c.textMuted),
+            enabledBorder: _border(c.divider),
+            focusedBorder: _border(c.accent),
+          ),
+          onSubmitted: (_) => _save(),
+        ),
+        const SizedBox(height: JbSpace.m),
+        OutlinedButton.icon(
+          key: const ValueKey('dday-date'),
+          onPressed: _pickDate,
+          icon: Icon(Icons.event, size: 18, color: c.accent),
+          label: Text(
+            '${koreanDate(_date)} · ${dLabel(DDay(name: '', date: _date).daysLeft(left))}',
+            style: JbText.body.copyWith(fontSize: 15, color: c.text),
+          ),
+          style: OutlinedButton.styleFrom(
+            side: BorderSide(color: c.divider),
+            minimumSize: const Size.fromHeight(48),
+            alignment: Alignment.centerLeft,
+          ),
+        ),
+        const SizedBox(height: JbSpace.l),
+        Row(
+          children: [
+            if (editing)
+              TextButton(
+                key: const ValueKey('dday-delete'),
+                onPressed: () {
+                  AppData.instance.deleteDDay(widget.dday!);
+                  Navigator.of(context).pop();
+                },
+                style: TextButton.styleFrom(
+                  foregroundColor: c.warning,
+                  minimumSize: const Size(64, 48),
+                ),
+                child: const Text('삭제'),
+              ),
+            const Spacer(),
+            FilledButton(
+              key: const ValueKey('dday-save'),
+              onPressed: _save,
+              style: FilledButton.styleFrom(
+                backgroundColor: c.accent,
+                foregroundColor: c.background,
+                minimumSize: const Size(96, 48),
+              ),
+              child: const Text('저장'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  OutlineInputBorder _border(Color color) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(JbRadius.card),
+    borderSide: BorderSide(color: color),
+  );
+}
+
 /// 구글 캘린더 일정이면 눌러서 고치거나 지운다 (일정 줄 [EventRow]와 같다)
 Widget _editable(BuildContext context, CalendarEvent e, Widget child) {
-  if (!SampleData.instance.canEdit(e)) return child;
+  if (!AppData.instance.canEdit(e)) return child;
   return InkWell(
     key: const ValueKey('next-event'),
     borderRadius: BorderRadius.circular(JbRadius.button),
@@ -663,7 +986,7 @@ class _CalendarTab extends StatelessWidget {
   );
 }
 
-/// 메모: 남은 것 → 접힌 완료 칸. 누르면 전체 화면,
+/// 메모: 위에 태그 고르기 → 남은 것 → 접힌 완료 칸. 누르면 전체 화면,
 /// 오른쪽으로 밀면 완료, 왼쪽으로 밀면 삭제 (아래에 되돌리기)
 class _MemoTab extends StatefulWidget {
   const _MemoTab();
@@ -676,23 +999,35 @@ class _MemoTabState extends State<_MemoTab> {
   bool _showDone = false;
 
   @override
-  Widget build(BuildContext context) => live(_build);
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: noteFilter,
+    builder: (context, tag, _) =>
+        live((context) => _build(context, tag), on: const {DataPart.notes}),
+  );
 
-  Widget _build(BuildContext context) {
+  Widget _build(BuildContext context, String? tag) {
     final c = context.colors;
-    final data = SampleData.instance;
-    final open = data.openNotes;
-    final done = data.doneNotes;
+    final data = AppData.instance;
+    final open = filterByTag(data.openNotes, tag);
+    final done = filterByTag(data.doneNotes, tag);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(JbSpace.l, 0, JbSpace.l, 88),
       children: [
-        for (final n in open) ..._line(data, n),
+        Padding(
+          padding: const EdgeInsets.only(bottom: JbSpace.s),
+          child: TagChips(
+            withAll: true,
+            selected: tag,
+            onPick: (t) => noteFilter.value = t,
+          ),
+        ),
+        for (final n in open) ..._line(n, tag),
         if (open.isEmpty)
           Padding(
             padding: const EdgeInsets.all(JbSpace.s),
             child: Text(
-              '남은 할 일 없음',
+              tag == null ? '남은 할 일 없음' : '$tag 할 일 없음',
               style: JbText.body.copyWith(color: c.textMuted),
             ),
           ),
@@ -703,47 +1038,17 @@ class _MemoTabState extends State<_MemoTab> {
             onTap: () => setState(() => _showDone = !_showDone),
           ),
           if (_showDone)
-            for (final n in done) ..._line(data, n),
+            for (final n in done) ..._line(n, tag),
         ],
-        if (data.lastDeleted case final gone?) UndoBar(note: gone),
       ],
     );
   }
 
-  List<Widget> _line(SampleData data, Note n) => [
-    Dismissible(
-      key: ValueKey('swipe-${n.id}'),
-      background: _swipeHint(
-        n.done ? Icons.undo : Icons.check,
-        Alignment.centerLeft,
-      ),
-      secondaryBackground: _swipeHint(
-        Icons.delete_outline,
-        Alignment.centerRight,
-      ),
-      confirmDismiss: (dir) async {
-        // 완료는 줄이 제자리로 돌아온 뒤 완료 칸으로 옮겨 간다
-        if (dir == DismissDirection.startToEnd) {
-          data.toggle(n);
-          return false;
-        }
-        return true;
-      },
-      onDismissed: (_) => data.deleteNote(n),
-      child: NoteRow(
-        note: n,
-        rank: data.rankOf(n),
-        onToggle: () => data.toggle(n),
-        onSelect: () => openNote(context, n),
-      ),
+  List<Widget> _line(Note n, String? tag) => [
+    KeyedSubtree(
+      key: ValueKey(n.id),
+      child: _swipeNote(context, n, showTag: tag == null),
     ),
     Divider(height: 1, color: context.colors.divider),
   ];
-
-  Widget _swipeHint(IconData icon, Alignment alignment) => Container(
-    alignment: alignment,
-    padding: const EdgeInsets.symmetric(horizontal: JbSpace.l),
-    color: context.colors.accent.withValues(alpha: 0.15),
-    child: Icon(icon, color: context.colors.accent),
-  );
 }
