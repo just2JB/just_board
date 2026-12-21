@@ -472,9 +472,11 @@ class _CheckBox extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: SizedBox(
-          width: hit,
+          // 폰은 상자를 왼쪽에 붙여서 카드 제목과 줄이 맞게, 남는 칸은 오른쪽으로
+          width: touch ? hit - 8 : hit,
           height: hit,
-          child: Center(
+          child: Align(
+            alignment: touch ? Alignment.centerLeft : Alignment.center,
             child: AnimatedContainer(
               duration: JbMotion.of(context, JbMotion.check),
               curve: JbMotion.curve,

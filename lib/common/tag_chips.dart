@@ -72,22 +72,25 @@ class _Chip extends StatelessWidget {
         borderRadius: BorderRadius.circular(99),
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: touch ? 4 : 0),
+          // alignment를 주면 칩이 한 줄을 꽉 채워서, 글자 폭만큼만 차지하게 감싼다
           child: AnimatedContainer(
             duration: JbMotion.of(context, JbMotion.dot),
             curve: JbMotion.curve,
             height: touch ? 36 : 28,
             padding: EdgeInsets.symmetric(horizontal: touch ? 14 : 10),
-            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: on ? c.accent : Colors.transparent,
               borderRadius: BorderRadius.circular(99),
               border: Border.all(color: on ? c.accent : c.divider),
             ),
-            child: Text(
-              label,
-              style: JbText.body.copyWith(
-                color: on ? c.background : c.textMuted,
-                fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                style: JbText.body.copyWith(
+                  color: on ? c.background : c.textMuted,
+                  fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                ),
               ),
             ),
           ),
