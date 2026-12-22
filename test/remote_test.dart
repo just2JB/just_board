@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_board/data/models.dart';
 import 'package:just_board/data/remote.dart';
 
 void main() {
@@ -30,5 +31,30 @@ void main() {
       isTrue,
     );
     expect(newId(), isNot(id));
+  });
+
+  test('D-day 행 ↔ 모델 (반복 포함, 모르는 값은 한 번)', () {
+    final d = ddayFromRow({
+      'id': 'a',
+      'name': '3주년',
+      'day': '2023-10-30',
+      'repeat': 'yearly',
+    });
+    expect(d.repeat, DDay.yearly);
+    expect(ddayToRow(d), {
+      'id': 'a',
+      'name': '3주년',
+      'day': '2023-10-30',
+      'repeat': 'yearly',
+    });
+    expect(
+      ddayFromRow({
+        'id': 'b',
+        'name': 'x',
+        'day': '2027-01-01',
+        'repeat': '?',
+      }).repeat,
+      DDay.once,
+    );
   });
 }

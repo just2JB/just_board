@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../common/format.dart';
 import '../data/availability.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
@@ -25,11 +25,11 @@ class _AvailabilityDialog extends StatefulWidget {
 }
 
 class _AvailabilityDialogState extends State<_AvailabilityDialog> {
-  late DateTime _monday = mondayOf(SampleData.instance.selectedDay);
+  late DateTime _monday = mondayOf(AppData.instance.selectedDay);
   bool _copied = false;
 
   List<DayAvailability> _week() {
-    final data = SampleData.instance;
+    final data = AppData.instance;
     return [
       for (var i = 0; i < 7; i++)
         () {
@@ -225,36 +225,41 @@ class _DayHeader extends StatelessWidget {
     final c = context.colors;
     final color = isToday ? c.accent : c.text;
     final allDay = day.allDay.map((e) => e.title).join(', ');
+    // 폰은 글자가 커서 세 줄이 52에 안 들어갈 수 있다. 칸 높이는 그대로 두고
+    // (왼쪽 시간 줄과 맞아야 해서) 넘치면 글자를 줄여 넣는다
     return SizedBox(
       height: height,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            '${day.day.month}.${two(day.day.day)}',
-            style: JbText.caption.copyWith(color: c.textMuted),
-          ),
-          Text(
-            weekdayName(day.day),
-            style: JbText.caption.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              '${day.day.month}.${two(day.day.day)}',
+              style: JbText.caption.copyWith(color: c.textMuted),
             ),
-          ),
-          if (allDay.isNotEmpty)
-            Tooltip(
-              message: allDay,
-              child: Text(
-                allDay,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: JbText.caption.copyWith(
-                  color: c.textMuted,
-                  fontSize: 9.5,
-                ),
+            Text(
+              weekdayName(day.day),
+              style: JbText.caption.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
               ),
             ),
-        ],
+            if (allDay.isNotEmpty)
+              Tooltip(
+                message: allDay,
+                child: Text(
+                  allDay,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: JbText.caption.copyWith(
+                    color: c.textMuted,
+                    fontSize: 9.5,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

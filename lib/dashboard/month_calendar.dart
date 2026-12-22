@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../app/platform.dart';
 import '../common/busy_dot.dart';
 import '../common/dash_card.dart';
 import '../common/fade_in.dart';
 import '../common/live.dart';
 import '../common/swipe_nav.dart';
-import '../data/sample_data.dart';
+import '../common/tap_target.dart';
+import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
@@ -19,7 +21,7 @@ class MonthCalendar extends StatefulWidget {
 }
 
 class _MonthCalendarState extends State<MonthCalendar> {
-  late DateTime _month = _firstOf(SampleData.instance.selectedDay);
+  late DateTime _month = _firstOf(AppData.instance.selectedDay);
 
   static DateTime _firstOf(DateTime d) => DateTime(d.year, d.month);
 
@@ -29,11 +31,12 @@ class _MonthCalendarState extends State<MonthCalendar> {
   DateTime? _lastSelected;
 
   @override
-  Widget build(BuildContext context) => live(_build);
+  Widget build(BuildContext context) =>
+      live(_build, on: const {DataPart.schedule});
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final today = data.today;
     // 다른 곳(검색, 일정 페이저)에서 날짜를 바꾸면 그 달로 따라간다.
     if (_lastSelected != data.selectedDay) {
@@ -97,7 +100,8 @@ class _MonthCalendarState extends State<MonthCalendar> {
                   // GridView는 IntrinsicHeight 안에서 깨져서 Row로 직접 그린다.
                   for (var r = 0; r < cells.length; r += 7)
                     SizedBox(
-                      height: 30,
+                      // 폰은 날짜 칸을 손가락으로 누르니 더 높게
+                      height: isDesktop ? 30 : 40,
                       child: Row(
                         children: [
                           for (final day in cells.sublist(r, r + 7))
@@ -122,11 +126,12 @@ class _MonthCalendarState extends State<MonthCalendar> {
     );
   }
 
-  Widget _arrow(IconData icon, VoidCallback onTap) => MouseRegion(
-    cursor: SystemMouseCursors.click,
-    child: GestureDetector(
-      onTap: onTap,
-      child: Icon(icon, size: 18, color: context.colors.textMuted),
+  Widget _arrow(IconData icon, VoidCallback onTap) => TapTarget(
+    onTap: onTap,
+    child: Icon(
+      icon,
+      size: isDesktop ? 18 : 22,
+      color: context.colors.textMuted,
     ),
   );
 }
@@ -152,7 +157,7 @@ class _DayCellState extends State<_DayCell> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final day = widget.day;
     final isToday = widget.isToday;
     final eventCount = data.eventsOn(day).length;

@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:just_board/data/sample_data.dart';
+import 'package:just_board/data/app_data.dart';
 import 'package:just_board/mobile/home_widget_sync.dart';
 
 void main() {
-  final data = SampleData.instance;
+  final data = AppData.instance;
 
   test('위젯 데이터: 2주 일정과 안 끝난 할 일만 넘긴다', () {
     final now = DateTime(2026, 11, 17, 12);
@@ -43,7 +43,7 @@ void main() {
         HomeWidgetSync.snapshot(data, DateTime.now())['todos'] as List;
     expect(todos.map((t) => t['id']), isNot(contains(note.id)));
 
-    await tester.pump(SampleData.checkLinger);
+    await tester.pump(AppData.checkLinger);
     expect(data.openNotes, isNot(contains(note)));
     expect(data.doneNotes, contains(note));
 

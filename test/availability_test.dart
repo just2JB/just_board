@@ -5,7 +5,7 @@ import 'package:just_board/dashboard/availability_view.dart';
 import 'package:just_board/dashboard/dashboard_page.dart';
 import 'package:just_board/data/availability.dart';
 import 'package:just_board/data/models.dart';
-import 'package:just_board/data/sample_data.dart';
+import 'package:just_board/data/app_data.dart';
 import 'package:just_board/theme/app_theme.dart';
 
 void main() {
@@ -88,7 +88,7 @@ void main() {
     tester.view.physicalSize = const Size(1100, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    SampleData.instance.selectDay(tue);
+    AppData.instance.selectDay(tue);
 
     await tester.pumpWidget(
       MaterialApp(

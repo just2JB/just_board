@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_board/data/models.dart';
 import 'package:just_board/data/offline.dart';
-import 'package:just_board/data/sample_data.dart';
+import 'package:just_board/data/app_data.dart';
+import 'package:just_board/data/remote.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -140,7 +142,7 @@ void main() {
   });
 
   test('잠깐 끊긴 건 오프라인으로 안 띄우고, 10초 넘게 이어지면 띄운다', () {
-    final data = SampleData.instance..resetConnection();
+    final data = AppData.instance..resetConnection();
     final t0 = DateTime(2026, 11, 2, 9);
     const err = SocketException('Connection reset');
 
@@ -156,5 +158,46 @@ void main() {
     data.reportFailure(err, '저장 실패', now: t0.add(const Duration(seconds: 30)));
     expect(data.offline, isFalse);
     data.resetConnection();
+  });
+
+  test('서버 D-day 위에 못 보낸 변경을 덮고 날짜 순으로', () {
+    final server = [
+      DDay(id: 'a', name: '시험', date: DateTime(2027, 1, 10)),
+      DDay(id: 'b', name: '지울 것', date: DateTime(2027, 1, 5)),
+    ];
+    final out = applyPendingDdays(server, {
+      'a': ddayToRow(DDay(id: 'a', name: '시험(연기)', date: DateTime(2027, 2, 1)))
+        ..['deleted_at'] = null,
+      'b': {...ddayToRow(server[1]), 'deleted_at': '2026-12-21T00:00:00Z'},
+      'c': {
+        ...ddayToRow(DDay(id: 'c', name: '새 것', date: DateTime(2027, 1, 1))),
+        'deleted_at': null,
+      },
+    });
+    expect(out.map((d) => d.name), ['새 것', '시험(연기)']);
+    expect(ddayToRow(out.first)['day'], '2027-01-01');
+  });
+
+  test('D-day id와 못 보낸 D-day도 기기에 저장된다', () {
+    final c = OfflineCache(
+      account: 'me',
+      ddays: [
+        DDay(
+          id: 'x',
+          name: '기념일',
+          date: DateTime(2027, 3, 1),
+          repeat: DDay.yearly,
+        ),
+      ],
+      pendingDdays: {
+        'x': {'id': 'x', 'name': '기념일', 'day': '2027-03-01'},
+      },
+    );
+    final back = OfflineCache.fromJson(
+      jsonDecode(jsonEncode(c.toJson())) as Map<String, dynamic>,
+    );
+    expect(back.ddays.single.id, 'x');
+    expect(back.ddays.single.repeat, DDay.yearly);
+    expect(back.pendingDdays['x']?['day'], '2027-03-01');
   });
 }

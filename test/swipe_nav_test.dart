@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:just_board/common/links.dart';
 import 'package:just_board/common/swipe_nav.dart';
 import 'package:just_board/dashboard/dashboard_page.dart';
-import 'package:just_board/data/sample_data.dart';
+import 'package:just_board/data/app_data.dart';
 import 'package:just_board/theme/app_theme.dart';
 
 void main() {
@@ -96,7 +96,7 @@ void main() {
     tester.view.physicalSize = const Size(1100, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final data = SampleData.instance;
+    final data = AppData.instance;
     data.selectDay(DateTime(2026, 11, 7));
 
     await tester.pumpWidget(

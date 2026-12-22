@@ -189,7 +189,9 @@ String buildPrompt(
     ..writeln('## 다가오는 날');
   for (final d in ddays) {
     final left = d.daysLeft(now);
-    if (left >= 0) b.writeln('- ${d.name}: ${_day(d.date)} (${dLabel(left)})');
+    if (left >= 0) {
+      b.writeln('- ${d.name}: ${_day(d.nextDate(now))} (${dLabel(left)})');
+    }
   }
   b
     ..writeln()

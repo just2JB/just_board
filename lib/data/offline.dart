@@ -23,8 +23,10 @@ class OfflineCache {
     this.events = const [],
     Map<String, Map<String, dynamic>>? pendingNotes,
     Map<String, EventChange>? pendingEvents,
+    Map<String, Map<String, dynamic>>? pendingDdays,
   }) : pendingNotes = pendingNotes ?? {},
-       pendingEvents = pendingEvents ?? {};
+       pendingEvents = pendingEvents ?? {},
+       pendingDdays = pendingDdays ?? {};
 
   /// 로그인한 계정. 다른 계정으로 로그인하면 이 저장분은 안 쓴다.
   final String account;
@@ -38,17 +40,27 @@ class OfflineCache {
   /// 아직 구글에 못 보낸 일정 변경 (일정 id → 마지막 변경)
   final Map<String, EventChange> pendingEvents;
 
+  /// 아직 못 보낸 D-day 변경 (id → 보낼 행). 메모와 같은 방식
+  final Map<String, Map<String, dynamic>> pendingDdays;
+
   static const _key = 'just_board.offline.v1';
 
   Map<String, dynamic> toJson() => {
     'account': account,
     'notes': [for (final n in notes) noteToRow(n)],
     'ddays': [
-      for (final d in ddays) {'name': d.name, 'day': d.date.toIso8601String()},
+      for (final d in ddays)
+        {
+          'id': d.id,
+          'name': d.name,
+          'day': d.date.toIso8601String(),
+          'repeat': d.repeat,
+        },
     ],
     'events': [for (final e in events) cachedEventToJson(e)],
     'pendingNotes': pendingNotes,
     'pendingEvents': [for (final c in pendingEvents.values) c.toJson()],
+    'pendingDdays': pendingDdays,
   };
 
   factory OfflineCache.fromJson(Map<String, dynamic> j) => OfflineCache(
@@ -60,8 +72,10 @@ class OfflineCache {
     ddays: [
       for (final d in (j['ddays'] as List? ?? const []))
         DDay(
-          name: (d as Map)['name'] as String,
+          id: (d as Map)['id'] as String?,
+          name: d['name'] as String,
           date: DateTime.parse(d['day'] as String),
+          repeat: (d['repeat'] as String?) ?? DDay.once,
         ),
     ],
     events: [
@@ -78,6 +92,11 @@ class OfflineCache {
         (c) => EventChange.fromJson(c as Map<String, dynamic>),
       ))
         c.event.id!: c,
+    },
+    pendingDdays: {
+      for (final MapEntry(:key, :value)
+          in ((j['pendingDdays'] as Map?) ?? const {}).entries)
+        key as String: Map<String, dynamic>.from(value as Map),
     },
   );
 
@@ -129,6 +148,19 @@ List<Note> applyPendingNotes(
     }
   }
   return [...added.reversed, ...out];
+}
+
+/// 서버에서 받은 D-day 위에 아직 못 보낸 변경을 덮는다. 날짜 순으로
+List<DDay> applyPendingDdays(
+  List<DDay> server,
+  Map<String, Map<String, dynamic>> pending,
+) {
+  final out = [...server];
+  for (final MapEntry(key: id, value: row) in pending.entries) {
+    out.removeWhere((d) => d.id == id);
+    if (row['deleted_at'] == null) out.add(ddayFromRow(row));
+  }
+  return out..sort((a, b) => a.date.compareTo(b.date));
 }
 
 /// 인터넷이 끊겨서 난 실패인지. 이런 실패는 변경을 들고 있다가 다시 보낸다.

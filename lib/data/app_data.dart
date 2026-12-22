@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 
 import '../app/platform.dart';
 import 'ai_analysis.dart';
@@ -12,9 +13,80 @@ import 'timetable.dart';
 
 /// 앱 데이터 한 곳. 로그인하면 메모와 다가오는 것은 Supabase에서 오고,
 /// 키가 없으면(테스트) 아래 예시 데이터로 돈다. 일정은 구글 캘린더 연결 전까지 시간표만.
-class SampleData extends ChangeNotifier {
-  SampleData._();
-  static final instance = SampleData._();
+class AppData extends ChangeNotifier {
+  AppData._();
+  static final instance = AppData._();
+
+  // ── 바뀐 부분만 알리기 ────────────────────────────
+  // 화면은 [part]로 자기가 보는 부분만 듣는다. 예전에는 무엇이 바뀌든
+  // 모든 카드가 다시 그려져서, 메모를 칠 때마다 달력까지 다시 그렸다.
+  // 바뀔 때마다 부분별 지문을 비교해서 정말 달라진 부분에만 알린다.
+
+  final Map<DataPart, _PartNotifier> _parts = {
+    for (final p in DataPart.values) p: _PartNotifier(),
+  };
+  final Map<DataPart, int> _prints = {};
+
+  /// [p] 부분이 바뀔 때만 울린다
+  Listenable part(DataPart p) => _parts[p]!;
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    for (final p in DataPart.values) {
+      final f = _fingerprint(p);
+      if (_prints[p] == f) continue;
+      _prints[p] = f;
+      _parts[p]!.ping();
+    }
+  }
+
+  int _fingerprint(DataPart p) => switch (p) {
+    DataPart.notes => Object.hash(
+      Object.hashAll([
+        for (final n in notes)
+          // 다시 받으면 내용이 같아도 새 객체로 바뀐다. 화면이 옛 객체를 붙잡고
+          // 있지 않게 객체가 바뀐 것도 바뀐 걸로 본다
+          Object.hash(
+            identityHashCode(n),
+            n.id,
+            n.title,
+            n.body,
+            n.tag,
+            n.done,
+            n.pinned,
+          ),
+      ]),
+      Object.hashAll(_leaving),
+      lastDeleted?.id,
+      Object.hashAll(analysis.priorities.map((x) => x.noteId)),
+    ),
+    DataPart.schedule => Object.hash(
+      Object.hashAll([
+        for (final e in _google)
+          Object.hash(e.id, e.start, e.end, e.title, e.location, e.allDay),
+      ]),
+      selectedDay,
+      // "n분 후"가 매분 바뀌니까 분이 바뀌면 다시 그린다
+      DateTime.now().millisecondsSinceEpoch ~/ 60000,
+      Object.hashAll([
+        for (final d in ddays)
+          Object.hash(identityHashCode(d), d.name, d.date, d.repeat),
+      ]),
+      GoogleCalendar.connected,
+      usingRemote,
+    ),
+    DataPart.sync => Object.hash(offline, syncError, pendingCount, refreshing),
+    DataPart.account => Object.hash(
+      needsLogin,
+      usingRemote,
+      GoogleCalendar.connected,
+      analyzing,
+      analysisError,
+      analysis.at,
+      analysis.summary,
+    ),
+  };
 
   static DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -233,6 +305,17 @@ class SampleData extends ChangeNotifier {
     return null;
   }
 
+  /// 오늘 남은 일정이 없을 때 보여 줄 다음 일정: 내일부터 [days]일 안의 첫 시간 일정
+  CalendarEvent? firstAfterToday({int days = 7}) {
+    final t = today;
+    for (var i = 1; i <= days; i++) {
+      for (final e in eventsOn(DateTime(t.year, t.month, t.day + i))) {
+        if (!e.allDay) return e;
+      }
+    }
+    return null;
+  }
+
   // ── 메모 (할 일 + 메모) ───────────────────────────
 
   int _nextId = 6;
@@ -276,8 +359,12 @@ class SampleData extends ChangeNotifier {
   /// 아직 구글에 못 보낸 일정 변경 (일정 id → 마지막 변경)
   final Map<String, EventChange> _pendingEvents = {};
 
-  /// 아직 못 보낸 변경 개수 (메모 + 일정)
-  int get pendingCount => _pendingNotes.length + _pendingEvents.length;
+  /// 아직 서버에 못 보낸 D-day 변경 (id → 마지막 상태)
+  final Map<String, Map<String, dynamic>> _pendingDdays = {};
+
+  /// 아직 못 보낸 변경 개수 (메모 + 일정 + D-day)
+  int get pendingCount =>
+      _pendingNotes.length + _pendingEvents.length + _pendingDdays.length;
 
   /// 상단 구름 아이콘에 띄울 한 줄. 문제가 없으면 null.
   String? get syncStatus {
@@ -288,6 +375,25 @@ class SampleData extends ChangeNotifier {
     if (syncError != null) return '$syncError$waiting\n눌러서 다시 시도';
     // 보내는 중인 건 조용히 둔다. 타자 칠 때마다 아이콘이 깜빡이지 않게
     return null;
+  }
+
+  /// 앱으로 돌아올 때(폰에서 다시 열거나 노트북 창을 다시 고를 때) 다시 받는다.
+  /// Claude가 MCP로 바꾼 메모 · D-day가 바로 보이게. 1분 안에 받은 적이 있으면 건너뛴다
+  AppLifecycleListener? _lifecycle;
+  DateTime? _lastLoad;
+
+  /// start()가 끝나기 전에는 돌아와도 다시 받지 않는다. 기기에 둔 못 보낸 변경을
+  /// 읽기 전에 받으면 그 변경이 저장분에서 지워질 수 있어서
+  bool _started = false;
+
+  @visibleForTesting
+  void onResume({DateTime? now}) {
+    if (!_started || !usingRemote) return;
+    final t = now ?? DateTime.now();
+    final last = _lastLoad;
+    if (last != null && t.difference(last) < const Duration(minutes: 1)) return;
+    _lastLoad = t;
+    unawaited(reconnect());
   }
 
   Future<void> start() async {
@@ -307,6 +413,8 @@ class SampleData extends ChangeNotifier {
     }
     await loadCalendar();
     notifyListeners();
+    _started = true;
+    _lifecycle ??= AppLifecycleListener(onResume: onResume);
   }
 
   Future<void> signIn(String email, String password) async {
@@ -322,6 +430,7 @@ class SampleData extends ChangeNotifier {
     await Remote.signOut();
     _pendingNotes.clear();
     _pendingEvents.clear();
+    _pendingDdays.clear();
     offline = false;
     _stopRetry();
     await OfflineCache.clear();
@@ -349,7 +458,8 @@ class SampleData extends ChangeNotifier {
         ..addAll(fresh);
       ddays
         ..clear()
-        ..addAll(results[1] as List<DDay>);
+        ..addAll(applyPendingDdays(results[1] as List<DDay>, _pendingDdays));
+      _lastLoad = DateTime.now();
       syncError = null;
       _setOnline();
       _saveCache();
@@ -378,6 +488,9 @@ class SampleData extends ChangeNotifier {
     _pendingEvents
       ..clear()
       ..addAll(c.pendingEvents);
+    _pendingDdays
+      ..clear()
+      ..addAll(c.pendingDdays);
     if (GoogleCalendar.connected) {
       _google
         ..clear()
@@ -413,6 +526,9 @@ class SampleData extends ChangeNotifier {
       for (final e in _pendingNotes.entries) e.key: {...e.value},
     },
     pendingEvents: {..._pendingEvents},
+    pendingDdays: {
+      for (final e in _pendingDdays.entries) e.key: {...e.value},
+    },
   );
 
   // ── 서버로 보내기 ─────────────────────────────────
@@ -451,6 +567,12 @@ class SampleData extends ChangeNotifier {
         await Remote.upsertNote(row);
         // 보내는 사이 또 바뀌었으면 남겨 두고 다음 바퀴에 보낸다
         if (identical(_pendingNotes[id], row)) _pendingNotes.remove(id);
+        sent = true;
+      }
+      while (_pendingDdays.isNotEmpty) {
+        final MapEntry(key: id, value: row) = _pendingDdays.entries.first;
+        await Remote.upsertReminder(row);
+        if (identical(_pendingDdays[id], row)) _pendingDdays.remove(id);
         sent = true;
       }
       while (_pendingEvents.isNotEmpty && GoogleCalendar.connected) {
@@ -589,8 +711,13 @@ class SampleData extends ChangeNotifier {
   /// 체크 모션 길이: 체크 표시(0.2초) → 잠깐 보여 줌 → 줄이 접힘
   static const checkLinger = Duration(milliseconds: 700);
 
+  /// 화면이 들고 있던 메모가 다시 받기 전 옛 객체여도 지금 목록의 것으로 바꾼다
+  Note? _current(Note note) => notes.contains(note) ? note : noteById(note.id);
+
   /// 화면을 먼저 바꾸고(낙관적 업데이트) 서버에는 뒤에서 보낸다. 실패하면 쌓아 뒀다 다시 보낸다
-  void toggle(Note note) {
+  void toggle(Note stale) {
+    final note = _current(stale);
+    if (note == null) return;
     note.done = !note.done;
     if (note.done) {
       _leaving.add(note.id);
@@ -600,38 +727,51 @@ class SampleData extends ChangeNotifier {
     } else {
       _leaving.remove(note.id);
     }
-    notifyListeners();
     _push(note);
+    notifyListeners();
   }
 
   /// 새 메모를 맨 위에 넣고 돌려준다. 빈 제목이면 null.
   /// [id]는 폰 위젯에서 미리 정해 넣은 메모일 때만.
-  Note? addNote(String title, {String? id}) {
+  Note? addNote(String title, {String? id, String? tag}) {
     final t = title.trim();
     if (t.isEmpty) return null;
     final n = Note(
       id: id ?? (usingRemote ? newId() : 'n${_nextId++}'),
       title: t,
+      tag: tag ?? Note.defaultTag,
     );
     notes.insert(0, n);
-    notifyListeners();
     _push(n);
+    notifyListeners();
     return n;
   }
 
   /// 제목이나 내용을 고친다. 빈 제목은 받지 않는다.
-  void updateNote(Note note, {String? title, String? body}) {
+  void updateNote(Note stale, {String? title, String? body}) {
+    final note = _current(stale);
+    if (note == null) return;
     final t = title?.trim();
     if (t != null && t.isNotEmpty) note.title = t;
     if (body != null) note.body = body.trimRight();
-    notifyListeners();
     _push(note);
+    notifyListeners();
   }
 
-  void togglePin(Note note) {
-    note.pinned = !note.pinned;
-    notifyListeners();
+  void setTag(Note stale, String tag) {
+    final note = _current(stale);
+    if (note == null || note.tag == tag) return;
+    note.tag = tag;
     _push(note);
+    notifyListeners();
+  }
+
+  void togglePin(Note stale) {
+    final note = _current(stale);
+    if (note == null) return;
+    note.pinned = !note.pinned;
+    _push(note);
+    notifyListeners();
   }
 
   /// 마지막으로 지운 메모. 몇 초 동안 되돌릴 수 있다.
@@ -639,7 +779,9 @@ class SampleData extends ChangeNotifier {
   int _lastDeletedIndex = 0;
   Timer? _undoTimer;
 
-  void deleteNote(Note note) {
+  void deleteNote(Note stale) {
+    final note = _current(stale);
+    if (note == null) return;
     _lastDeletedIndex = notes.indexOf(note);
     if (_lastDeletedIndex < 0) return;
     notes.removeAt(_lastDeletedIndex);
@@ -696,7 +838,68 @@ class SampleData extends ChangeNotifier {
     DDay(name: 'PM데이', date: DateTime(2026, 11, 28)),
   ];
 
-  bool isDDay(DateTime day) => ddays.any((d) => dateOnly(d.date) == day);
+  /// D-day 넣기 · 고치기 · 지우기. 메모처럼 화면을 먼저 바꾸고 뒤에서 보낸다.
+  /// 빈 이름이면 null.
+  DDay? addDDay(String name, DateTime date, {String repeat = DDay.once}) {
+    final t = name.trim();
+    if (t.isEmpty) return null;
+    final d = DDay(
+      id: usingRemote ? newId() : 'd${_nextId++}',
+      name: t,
+      date: dateOnly(date),
+      repeat: repeat,
+    );
+    ddays
+      ..add(d)
+      ..sort((a, b) => a.date.compareTo(b.date));
+    _pushDDay(d);
+    notifyListeners();
+    return d;
+  }
+
+  /// 다시 받은 뒤라 객체가 바뀌었어도 id로 찾는다
+  int _ddayIndex(DDay d) {
+    final i = ddays.indexOf(d);
+    if (i >= 0 || d.id == null) return i;
+    return ddays.indexWhere((x) => x.id == d.id);
+  }
+
+  void updateDDay(DDay stale, {String? name, DateTime? date, String? repeat}) {
+    final i = _ddayIndex(stale);
+    if (i < 0) return;
+    final before = ddays[i];
+    final t = name?.trim();
+    final after = before.copyWith(
+      name: t == null || t.isEmpty ? null : t,
+      date: date == null ? null : dateOnly(date),
+      repeat: repeat,
+    );
+    ddays
+      ..[i] = after
+      ..sort((a, b) => a.date.compareTo(b.date));
+    _pushDDay(after);
+    notifyListeners();
+  }
+
+  void deleteDDay(DDay stale) {
+    final i = _ddayIndex(stale);
+    if (i < 0) return;
+    final d = ddays.removeAt(i);
+    _pushDDay(d, deleted: true);
+    notifyListeners();
+  }
+
+  void _pushDDay(DDay d, {bool deleted = false}) {
+    if (!usingRemote || d.id == null) return;
+    _pendingDdays[d.id!] = {
+      ...ddayToRow(d),
+      'deleted_at': deleted ? DateTime.now().toUtc().toIso8601String() : null,
+    };
+    _saveCache();
+    unawaited(_flush());
+  }
+
+  bool isDDay(DateTime day) => ddays.any((d) => d.occursOn(day));
 
   /// 마지막 AI 분석. 키 없는 예시 모드에서는 아래 예시로 시작한다.
   Analysis analysis = const Analysis(
@@ -822,4 +1025,23 @@ List<CalendarEvent> mergeWithClasses(
         g,
     if (keepUnmatched) ...classes.where((c) => !extra.any((g) => same(g, c))),
   ];
+}
+
+/// 화면이 따로 들을 수 있는 데이터 부분
+enum DataPart {
+  /// 메모 · 할 일 (추천 순위 포함)
+  notes,
+
+  /// 일정, 고른 날, D-day, 시계
+  schedule,
+
+  /// 오프라인 · 못 보낸 변경 · 새로고침 중
+  sync,
+
+  /// 로그인, 캘린더 연결, AI 분석
+  account,
+}
+
+class _PartNotifier extends ChangeNotifier {
+  void ping() => notifyListeners();
 }

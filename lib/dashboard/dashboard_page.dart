@@ -4,13 +4,16 @@ import 'package:window_manager/window_manager.dart';
 import '../app/platform.dart';
 import '../app/window_mode.dart';
 import '../common/dash_card.dart';
+import '../common/dday_card.dart';
 import '../common/fade_in.dart';
 import '../common/format.dart';
 import '../common/live.dart';
 import '../common/note_row.dart';
 import '../common/swipe_nav.dart';
+import '../common/tag_chips.dart';
+import '../common/tap_target.dart';
+import '../data/app_data.dart';
 import '../data/models.dart';
-import '../data/sample_data.dart';
 import '../search/search_dialog.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_mode.dart';
@@ -33,7 +36,7 @@ class DashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
 
     return ColoredBox(
       color: c.background,
@@ -42,8 +45,9 @@ class DashboardPage extends StatelessWidget {
           const _TitleBar(),
           Divider(height: 1, color: c.divider),
           Expanded(
+            // 로그인 여부만 듣는다. 안쪽 카드는 카드마다 자기 부분을 듣는다
             child: ListenableBuilder(
-              listenable: data,
+              listenable: data.part(DataPart.account),
               builder: (context, _) => data.needsLogin
                   ? const LoginCard()
                   : Stack(
@@ -99,21 +103,25 @@ class DashboardPage extends StatelessWidget {
 
 /// 달력(위) → 일정. 넓은 화면에서는 이 칸만 따로 스크롤한다.
 class ScheduleColumn extends StatelessWidget {
-  const ScheduleColumn({super.key, this.scroll = true});
+  const ScheduleColumn({super.key, this.scroll = true, this.withDDays = true});
 
   final bool scroll;
 
+  /// 폰 캘린더 탭은 오늘 탭에 D-day가 있어서 뺀다
+  final bool withDDays;
+
   @override
   Widget build(BuildContext context) {
-    const column = Column(
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MonthCalendar(),
-        SizedBox(height: JbSpace.l),
-        _ScheduleCard(),
+        const MonthCalendar(),
+        const SizedBox(height: JbSpace.l),
+        const _ScheduleCard(),
+        if (withDDays) ...[const SizedBox(height: JbSpace.l), const DDayCard()],
       ],
     );
-    return scroll ? const SingleChildScrollView(child: column) : column;
+    return scroll ? SingleChildScrollView(child: column) : column;
   }
 }
 
@@ -149,8 +157,8 @@ class _TitleBar extends StatelessWidget {
                       ),
                       // 오프라인이거나 못 보낸 변경이 있으면 구름 아이콘.
                       // 마우스 올리면 이유, 누르면 바로 다시 연결해 본다
-                      _live((context) {
-                        final data = SampleData.instance;
+                      _live(on: const {DataPart.sync}, (context) {
+                        final data = AppData.instance;
                         final status = data.syncStatus;
                         if (status == null) return const SizedBox.shrink();
                         final pending = data.pendingCount;
@@ -277,27 +285,28 @@ class _RefreshButton extends StatelessWidget {
   const _RefreshButton();
 
   @override
-  Widget build(BuildContext context) => live((context) {
-    final data = SampleData.instance;
-    if (!data.refreshing) {
-      return _BarButton(
-        icon: Icons.refresh,
-        tooltip: '새로고침 (F5)',
-        onTap: data.refresh,
-      );
-    }
-    return const SizedBox(
-      width: 40,
-      height: 40,
-      child: Center(
-        child: SizedBox(
-          width: 14,
-          height: 14,
-          child: CircularProgressIndicator(strokeWidth: 1.5),
-        ),
-      ),
-    );
-  });
+  Widget build(BuildContext context) =>
+      live(on: const {DataPart.sync}, (context) {
+        final data = AppData.instance;
+        if (!data.refreshing) {
+          return _BarButton(
+            icon: Icons.refresh,
+            tooltip: '새로고침 (F5)',
+            onTap: data.refresh,
+          );
+        }
+        return const SizedBox(
+          width: 40,
+          height: 40,
+          child: Center(
+            child: SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 1.5),
+            ),
+          ),
+        );
+      });
 }
 
 /// AI 일정 분석 결과. 떠 있는 분석 버튼에 마우스를 올리면 보인다.
@@ -306,11 +315,12 @@ class _AnalysisCard extends StatelessWidget {
   const _AnalysisCard();
 
   @override
-  Widget build(BuildContext context) => _live(_build);
+  Widget build(BuildContext context) =>
+      _live(_build, on: const {DataPart.account, DataPart.notes});
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
 
     return Container(
       decoration: BoxDecoration(
@@ -331,7 +341,7 @@ class _AnalysisCard extends StatelessWidget {
     );
   }
 
-  Widget _content(BuildContext context, SampleData data) {
+  Widget _content(BuildContext context, AppData data) {
     final c = context.colors;
     final a = data.analysis;
     final muted = JbText.caption.copyWith(color: c.textMuted);
@@ -425,11 +435,12 @@ class _AnalysisFabState extends State<_AnalysisFab> {
   bool _buttonHover = false;
 
   @override
-  Widget build(BuildContext context) => _live(_build);
+  Widget build(BuildContext context) =>
+      _live(_build, on: const {DataPart.account});
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final motion = JbMotion.of(context, JbMotion.memo);
 
     return MouseRegion(
@@ -575,11 +586,12 @@ class _ScheduleCard extends StatelessWidget {
   const _ScheduleCard();
 
   @override
-  Widget build(BuildContext context) => _live(_build);
+  Widget build(BuildContext context) =>
+      _live(_build, on: const {DataPart.schedule, DataPart.account});
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final day = data.selectedDay;
     final events = data.eventsOn(day);
     final next = data.isViewingToday ? data.nextEvent : null;
@@ -618,14 +630,12 @@ class _ScheduleCard extends StatelessWidget {
           if (!data.isViewingToday)
             Padding(
               padding: const EdgeInsets.only(bottom: JbSpace.s),
-              child: GestureDetector(
+              child: TapTarget(
+                square: false,
                 onTap: () => data.selectDay(data.today),
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: Text(
-                    '← 오늘로',
-                    style: JbText.caption.copyWith(color: c.accent),
-                  ),
+                child: Text(
+                  '← 오늘로',
+                  style: JbText.caption.copyWith(color: c.accent),
                 ),
               ),
             ),
@@ -720,15 +730,14 @@ class _NavButton extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Icon(icon, size: size, color: color ?? context.colors.textMuted),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => TapTarget(
+    onTap: onTap,
+    child: Icon(
+      icon,
+      size: isDesktop ? size : size + 4,
+      color: color ?? context.colors.textMuted,
+    ),
+  );
 }
 
 /// 일정 한 줄. 수업은 왼쪽 세로줄 + 강의실, 다음 일정은 강조색 점.
@@ -751,7 +760,7 @@ class EventRow extends StatelessWidget {
     final color = (past || dim) ? c.textMuted : c.text;
     final row = _row(context, c, color);
     // 구글 캘린더 일정은 눌러서 고치거나 지운다
-    if (!SampleData.instance.canEdit(event)) return row;
+    if (!AppData.instance.canEdit(event)) return row;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
@@ -855,36 +864,58 @@ class _NotesCardState extends State<_NotesCard> {
   bool _showDone = false;
 
   @override
+  void initState() {
+    super.initState();
+    noteFilter.addListener(_refilter);
+  }
+
+  void _refilter() => setState(() {});
+
+  @override
   void dispose() {
+    noteFilter.removeListener(_refilter);
     _controller.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => _live(_build);
+  Widget build(BuildContext context) =>
+      _live(_build, on: const {DataPart.notes});
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
+    final tag = noteFilter.value;
+    final open = filterByTag(data.openNotes, tag);
 
     return DashCard(
       title: '메모',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          TagChips(
+            withAll: true,
+            selected: tag,
+            onPick: (t) => noteFilter.value = t,
+          ),
+          const SizedBox(height: JbSpace.s),
           NewNoteField(
             controller: _controller,
             onSubmitted: (text) {
-              data.addNote(text);
+              data.addNote(text, tag: tag);
               _controller.clear();
             },
           ),
           const SizedBox(height: JbSpace.m),
-          for (final n in data.openNotes) _row(data, n),
-          if (data.openNotes.isEmpty)
-            Text('남은 할 일 없음', style: JbText.body.copyWith(color: c.textMuted)),
+          for (final n in open) _row(data, n),
+          if (open.isEmpty)
+            Text(
+              tag == null ? '남은 할 일 없음' : '$tag 할 일 없음',
+              style: JbText.body.copyWith(color: c.textMuted),
+            ),
           // 끝난 메모는 아래 접히는 칸으로 뺀다. 기본은 접힘
-          if (data.doneNotes case final done when done.isNotEmpty) ...[
+          if (filterByTag(data.doneNotes, tag) case final done
+              when done.isNotEmpty) ...[
             DoneToggle(
               count: done.length,
               open: _showDone,
@@ -899,11 +930,12 @@ class _NotesCardState extends State<_NotesCard> {
     );
   }
 
-  Widget _row(SampleData data, Note n) => NoteRow(
+  Widget _row(AppData data, Note n) => NoteRow(
     key: ValueKey(n.id),
     note: n,
     rank: data.rankOf(n),
     expandable: true,
+    showTag: noteFilter.value == null,
     onToggle: () => data.toggle(n),
     onEdit: ({title, body}) => data.updateNote(n, title: title, body: body),
     onPin: () => data.togglePin(n),
@@ -929,7 +961,16 @@ class _MemoPaneState extends State<_MemoPane> {
   bool _showDone = false;
 
   @override
+  void initState() {
+    super.initState();
+    noteFilter.addListener(_refilter);
+  }
+
+  void _refilter() => setState(() {});
+
+  @override
   void dispose() {
+    noteFilter.removeListener(_refilter);
     _controller.dispose();
     super.dispose();
   }
@@ -942,18 +983,20 @@ class _MemoPaneState extends State<_MemoPane> {
   }
 
   @override
-  Widget build(BuildContext context) => _live(_build);
+  Widget build(BuildContext context) =>
+      _live(_build, on: const {DataPart.notes});
 
   Widget _build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
     final id = _selectedId;
     final selected = id == null ? null : data.noteById(id);
     final shownId = _shownId;
     final shown = shownId == null ? null : data.noteById(shownId);
     final motion = JbMotion.of(context, JbMotion.open);
-    final open = data.openNotes;
-    final done = data.doneNotes;
+    final tag = noteFilter.value;
+    final open = filterByTag(data.openNotes, tag);
+    final done = filterByTag(data.doneNotes, tag);
     final muted = JbText.body.copyWith(color: c.textMuted);
 
     return LayoutBuilder(
@@ -964,7 +1007,19 @@ class _MemoPaneState extends State<_MemoPane> {
         final list = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('메모', style: JbText.cardTitle),
+            Row(
+              children: [
+                const Text('메모', style: JbText.cardTitle),
+                const SizedBox(width: JbSpace.m),
+                Expanded(
+                  child: TagChips(
+                    withAll: true,
+                    selected: tag,
+                    onPick: (t) => noteFilter.value = t,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: JbSpace.s),
             Expanded(
               child: ListView(
@@ -973,7 +1028,10 @@ class _MemoPaneState extends State<_MemoPane> {
                   if (open.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(JbSpace.s),
-                      child: Text('남은 할 일 없음', style: muted),
+                      child: Text(
+                        tag == null ? '남은 할 일 없음' : '$tag 할 일 없음',
+                        style: muted,
+                      ),
                     ),
                   if (done.isNotEmpty) ...[
                     DoneToggle(
@@ -1006,8 +1064,9 @@ class _MemoPaneState extends State<_MemoPane> {
               padding: EdgeInsets.only(right: selected == null ? 64 : 0),
               child: NewNoteField(
                 controller: _controller,
+                // 태그로 거르고 있으면 새 메모도 그 태그로
                 onSubmitted: (text) {
-                  final n = data.addNote(text);
+                  final n = data.addNote(text, tag: tag);
                   _controller.clear();
                   if (n != null) _select(n);
                 },
@@ -1081,12 +1140,13 @@ class _MemoPaneState extends State<_MemoPane> {
   }
 
   /// 메모 한 줄과 그 아래 얇은 선
-  List<Widget> _line(SampleData data, Note n, Note? selected) => [
+  List<Widget> _line(AppData data, Note n, Note? selected) => [
     NoteRow(
       key: ValueKey(n.id),
       note: n,
       rank: data.rankOf(n),
       selected: n.id == selected?.id,
+      showTag: noteFilter.value == null,
       onSelect: () => _select(n),
       onToggle: () => data.toggle(n),
       onEdit: ({title, body}) => data.updateNote(n, title: title, body: body),
@@ -1115,24 +1175,23 @@ class DoneToggle extends StatelessWidget {
     final c = context.colors;
     return Padding(
       padding: const EdgeInsets.only(top: JbSpace.m),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Row(
-            children: [
-              AnimatedRotation(
-                turns: open ? 0.25 : 0,
-                duration: JbMotion.of(context, JbMotion.memo),
-                curve: JbMotion.curve,
-                child: Icon(Icons.chevron_right, size: 16, color: c.textMuted),
-              ),
-              Text(
-                '완료 $count개',
-                style: JbText.caption.copyWith(color: c.textMuted),
-              ),
-            ],
-          ),
+      child: TapTarget(
+        square: false,
+        onTap: onTap,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedRotation(
+              turns: open ? 0.25 : 0,
+              duration: JbMotion.of(context, JbMotion.memo),
+              curve: JbMotion.curve,
+              child: Icon(Icons.chevron_right, size: 16, color: c.textMuted),
+            ),
+            Text(
+              '완료 $count개',
+              style: JbText.caption.copyWith(color: c.textMuted),
+            ),
+          ],
         ),
       ),
     );
@@ -1160,7 +1219,7 @@ class UndoBar extends StatelessWidget {
             ),
           ),
           TextButton(
-            onPressed: SampleData.instance.undoDelete,
+            onPressed: AppData.instance.undoDelete,
             style: TextButton.styleFrom(
               foregroundColor: c.accent,
               visualDensity: VisualDensity.compact,

@@ -8,7 +8,7 @@ import '../common/busy_dot.dart';
 import '../common/format.dart';
 import '../common/note_row.dart';
 import '../common/widget_palette.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 
@@ -22,7 +22,7 @@ class MiniWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final data = SampleData.instance;
+    final data = AppData.instance;
 
     return WidgetSurface(
       child: ListenableBuilder(
@@ -64,7 +64,7 @@ class MiniWidget extends StatelessWidget {
   );
 
   /// 다음 일정 뒤로 오늘 남은 일정 몇 개. 종일 일정은 맨 앞
-  List<Widget> _laterToday(BuildContext context, SampleData data, int max) {
+  List<Widget> _laterToday(BuildContext context, AppData data, int max) {
     final c = context.colors;
     final now = DateTime.now();
     final next = data.nextEvent;
@@ -101,7 +101,7 @@ class MiniWidget extends StatelessWidget {
   }
 
   /// 추천 순서대로 [max]개
-  List<Widget> _notes(BuildContext context, SampleData data, int max) {
+  List<Widget> _notes(BuildContext context, AppData data, int max) {
     final open = data.openNotes;
     final muted = JbText.caption.copyWith(color: context.colors.textMuted);
     if (data.needsLogin) {
@@ -122,9 +122,13 @@ class MiniWidget extends StatelessWidget {
     ];
   }
 
-  Widget _ddayLine(BuildContext context, SampleData data) {
+  Widget _ddayLine(BuildContext context, AppData data) {
     final today = DateTime.now();
-    final upcoming = data.ddays.where((d) => d.daysLeft(today) >= 0).take(3);
+    // 반복 D-day는 다음 날짜 기준이라 남은 날 순으로 다시 줄 세운다
+    final upcoming =
+        (data.ddays.where((d) => d.daysLeft(today) >= 0).toList()
+              ..sort((a, b) => a.daysLeft(today).compareTo(b.daysLeft(today))))
+            .take(3);
     return Text.rich(
       TextSpan(
         children: [
@@ -315,7 +319,7 @@ class _NextEvent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final next = SampleData.instance.nextEvent;
+    final next = AppData.instance.nextEvent;
     final now = DateTime.now();
     final ongoing = next != null && next.start.isBefore(now);
 
@@ -421,7 +425,7 @@ class QuickMemoState extends State<QuickMemo> {
 class _MiniMonth extends StatelessWidget {
   const _MiniMonth({required this.data});
 
-  final SampleData data;
+  final AppData data;
 
   @override
   Widget build(BuildContext context) {

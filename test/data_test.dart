@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_board/data/models.dart';
-import 'package:just_board/data/sample_data.dart';
+import 'package:just_board/data/app_data.dart';
 import 'package:just_board/data/timetable.dart';
 
 void main() {
-  final data = SampleData.instance;
+  final data = AppData.instance;
 
   test('시간표가 요일마다 일정에 들어간다', () {
     final mon = data.eventsOn(DateTime(2026, 10, 26));
@@ -98,5 +98,70 @@ void main() {
     data.undoDelete();
     expect(data.notes.indexOf(n), before);
     expect(data.lastDeleted, isNull);
+  });
+
+  test('D-day 넣기 · 고치기 · 지우기, 날짜 순으로', () {
+    final data = AppData.instance;
+    final before = data.ddays.length;
+    final a = data.addDDay('  나중  ', DateTime(2099, 5, 1, 13))!;
+    final b = data.addDDay('먼저', DateTime(2099, 1, 1))!;
+    expect(data.addDDay('  ', DateTime(2099)), isNull);
+    expect(a.name, '나중');
+    expect(a.date, DateTime(2099, 5, 1)); // 시각은 떼고 날짜만
+    expect(data.ddays.indexOf(b), lessThan(data.ddays.indexOf(a)));
+
+    data.updateDDay(b, name: '맨 뒤', date: DateTime(2099, 12, 31));
+    final moved = data.ddays.firstWhere((d) => d.name == '맨 뒤');
+    expect(moved.id, b.id);
+    expect(data.ddays.indexOf(moved), greaterThan(data.ddays.indexOf(a)));
+
+    data
+      ..deleteDDay(a)
+      ..deleteDDay(moved);
+    expect(data.ddays.length, before);
+  });
+
+  test('태그 바꾸기, 새 메모 태그', () {
+    final data = AppData.instance;
+    final n = data.addNote('태그 테스트', tag: '만취')!;
+    expect(n.tag, '만취');
+    expect(data.addNote('기본 태그')!.tag, '개인');
+    data.setTag(n, '학교');
+    expect(n.tag, '학교');
+    data
+      ..deleteNote(n)
+      ..deleteNote(data.notes.firstWhere((x) => x.title == '기본 태그'));
+  });
+
+  test('바뀐 부분에만 알린다', () {
+    final data = AppData.instance;
+    var notes = 0, schedule = 0;
+    void onNotes() => notes++;
+    void onSchedule() => schedule++;
+    data.part(DataPart.notes).addListener(onNotes);
+    data.part(DataPart.schedule).addListener(onSchedule);
+    addTearDown(() {
+      data.part(DataPart.notes).removeListener(onNotes);
+      data.part(DataPart.schedule).removeListener(onSchedule);
+    });
+    // 처음 한 번은 지문을 맞추느라 울릴 수 있어서 한 번 맞춰 둔다
+    data.notifyListeners();
+    notes = schedule = 0;
+
+    final n = data.addNote('알림 테스트')!;
+    expect(notes, 1);
+    expect(schedule, 0);
+
+    data.shiftDay(1);
+    expect(schedule, 1);
+    expect(notes, 1);
+    data.shiftDay(-1);
+
+    // 아무것도 안 바뀌었으면 아무도 안 울린다
+    final n2 = notes, s2 = schedule;
+    data.notifyListeners();
+    expect(notes, n2);
+    expect(schedule, s2);
+    data.deleteNote(n);
   });
 }

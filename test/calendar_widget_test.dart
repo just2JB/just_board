@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_board/common/links.dart';
-import 'package:just_board/data/sample_data.dart';
+import 'package:just_board/data/app_data.dart';
 import 'package:just_board/theme/app_theme.dart';
 import 'package:just_board/widget_view/calendar_widget.dart';
 
@@ -24,7 +24,7 @@ void main() {
     tester.view.physicalSize = const Size(1000, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final data = SampleData.instance;
+    final data = AppData.instance;
     data.selectDay(data.today);
 
     await pump(tester, const Size(900, 650));

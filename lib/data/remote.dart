@@ -8,7 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'models.dart';
 
-/// Supabase와 주고받는 곳. 화면 코드는 여기를 직접 부르지 않고 SampleData를 거친다.
+/// Supabase와 주고받는 곳. 화면 코드는 여기를 직접 부르지 않고 AppData를 거친다.
 ///
 /// 주소와 키는 빌드할 때 env.local.json에서 들어온다:
 ///   flutter run --dart-define-from-file=env.local.json
@@ -110,14 +110,13 @@ class Remote {
         .select()
         .isFilter('deleted_at', null)
         .order('day');
-    return [
-      for (final r in rows)
-        DDay(
-          name: r['name'] as String,
-          date: DateTime.parse(r['day'] as String),
-        ),
-    ];
+    return [for (final r in rows) ddayFromRow(r)];
   }
+
+  /// D-day 한 개의 마지막 상태를 통째로 보낸다 (메모와 같은 방식).
+  /// 지우면 deleted_at에 표시만 한다.
+  static Future<void> upsertReminder(Map<String, dynamic> row) =>
+      _db.from('reminders').upsert(row, onConflict: 'id');
 }
 
 // ── 행 ↔ 모델 (테스트하기 쉽게 밖으로 뺌) ─────────────
@@ -139,6 +138,27 @@ Map<String, dynamic> noteToRow(Note n) => {
   'tag': n.tag,
   'done': n.done,
   'pinned': n.pinned,
+};
+
+DDay ddayFromRow(Map<String, dynamic> r) => DDay(
+  id: r['id'] as String?,
+  name: r['name'] as String,
+  date: DateTime.parse(r['day'] as String),
+  repeat: switch (r['repeat']) {
+    final String x when DDay.repeats.contains(x) => x,
+    _ => DDay.once,
+  },
+);
+
+/// day는 날짜만 (yyyy-mm-dd). user_id는 서버가 채운다.
+Map<String, dynamic> ddayToRow(DDay d) => {
+  'id': d.id,
+  'name': d.name,
+  'day':
+      '${d.date.year.toString().padLeft(4, '0')}-'
+      '${d.date.month.toString().padLeft(2, '0')}-'
+      '${d.date.day.toString().padLeft(2, '0')}',
+  'repeat': d.repeat,
 };
 
 /// 메모 id를 앱에서 미리 만든다(uuid v4). 서버 응답을 안 기다리고 바로 화면에 넣기 위해서.

@@ -2,8 +2,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/platform.dart';
 import '../data/models.dart';
-import '../data/sample_data.dart';
+import '../data/app_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
 import 'link_card.dart';
@@ -28,6 +29,7 @@ class NoteRow extends StatefulWidget {
     this.onDelete,
     this.onSelect,
     this.selected = false,
+    this.showTag = false,
   });
 
   final Note note;
@@ -39,6 +41,9 @@ class NoteRow extends StatefulWidget {
   final VoidCallback? onDelete;
   final VoidCallback? onSelect;
   final bool selected;
+
+  /// 제목 옆에 태그를 작게 보여 준다 (태그로 안 거른 목록에서)
+  final bool showTag;
 
   @override
   State<NoteRow> createState() => _NoteRowState();
@@ -152,7 +157,7 @@ class _NoteRowState extends State<NoteRow> {
     final selectable = widget.onSelect != null;
 
     return _CheckOut(
-      leaving: SampleData.instance.isLeaving(note),
+      leaving: AppData.instance.isLeaving(note),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -163,9 +168,16 @@ class _NoteRowState extends State<NoteRow> {
               duration: JbMotion.of(context, JbMotion.dot),
               curve: JbMotion.curve,
               padding: EdgeInsets.symmetric(
-                // 고르는 목록에서는 한 줄을 크게
-                vertical: selectable ? JbSpace.m + 2 : JbSpace.xs,
-                horizontal: selectable ? JbSpace.m : 0,
+                // 고르는 목록에서는 한 줄을 크게.
+                // 폰은 체크 칸(44)이 이미 높이를 잡아 줘서 위아래 여백을 줄인다
+                vertical: !isDesktop
+                    ? 2
+                    : selectable
+                    ? JbSpace.m + 2
+                    : JbSpace.xs - 3,
+                horizontal: selectable
+                    ? (isDesktop ? JbSpace.m : JbSpace.xs)
+                    : 0,
               ),
               decoration: BoxDecoration(
                 color: widget.selected
@@ -178,7 +190,8 @@ class _NoteRowState extends State<NoteRow> {
               child: Row(
                 children: [
                   _CheckBox(done: note.done, onTap: widget.onToggle),
-                  const SizedBox(width: JbSpace.s),
+                  // 체크 칸이 누르는 여백을 품고 있어서 간격은 조금만
+                  SizedBox(width: isDesktop ? JbSpace.xs : 0),
                   Expanded(
                     child: _editingTitle
                         ? InlineEditor(
@@ -208,6 +221,14 @@ class _NoteRowState extends State<NoteRow> {
                             ),
                           ),
                   ),
+                  if (widget.showTag) ...[
+                    const SizedBox(width: JbSpace.s),
+                    Text(
+                      note.tag,
+                      key: ValueKey('row-tag-${note.id}'),
+                      style: JbText.caption.copyWith(color: c.textMuted),
+                    ),
+                  ],
                   if (note.pinned) ...[
                     const SizedBox(width: JbSpace.s),
                     Icon(Icons.push_pin, size: 12, color: c.textMuted),
@@ -440,21 +461,44 @@ class _CheckBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    // 폰은 손가락 기준: 상자 20, 누르는 칸 44.
+    // 노트북은 상자 14 그대로, 누르는 칸만 24로 넓혀서 빗나가지 않게
+    final touch = !isDesktop;
+    final box = touch ? 20.0 : 14.0;
+    final hit = touch ? 44.0 : 24.0;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: JbMotion.of(context, JbMotion.check),
-          curve: JbMotion.curve,
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(
-            color: done ? c.accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: done ? c.accent : c.textMuted),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          // 폰은 체크할 때 살짝 떨린다
+          if (touch) HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: SizedBox(
+          // 폰은 상자를 왼쪽에 붙여서 카드 제목과 줄이 맞게, 남는 칸은 오른쪽으로
+          width: touch ? hit - 8 : hit,
+          height: hit,
+          child: Align(
+            alignment: touch ? Alignment.centerLeft : Alignment.center,
+            child: AnimatedContainer(
+              duration: JbMotion.of(context, JbMotion.check),
+              curve: JbMotion.curve,
+              width: box,
+              height: box,
+              decoration: BoxDecoration(
+                color: done ? c.accent : Colors.transparent,
+                borderRadius: BorderRadius.circular(touch ? 6 : 4),
+                border: Border.all(
+                  color: done ? c.accent : c.textMuted,
+                  width: touch ? 1.5 : 1,
+                ),
+              ),
+              child: done
+                  ? Icon(Icons.check, size: box - 3, color: c.background)
+                  : null,
+            ),
           ),
-          child: done ? Icon(Icons.check, size: 11, color: c.background) : null,
         ),
       ),
     );
@@ -531,7 +575,7 @@ class _StrikePainter extends CustomPainter {
 }
 
 /// 할 일을 체크하면: 체크 표시와 취소선이 먼저 그려지고, 잠깐 뒤 줄이 위로 접히며 사라진다.
-/// 실제로 목록에서 빠지는 건 [SampleData.checkLinger] 뒤 (그때쯤 높이는 이미 0)
+/// 실제로 목록에서 빠지는 건 [AppData.checkLinger] 뒤 (그때쯤 높이는 이미 0)
 class _CheckOut extends StatefulWidget {
   const _CheckOut({required this.leaving, required this.child});
 
@@ -547,7 +591,7 @@ class _CheckOutState extends State<_CheckOut>
   late final _c = AnimationController(
     vsync: this,
     // 남겨 두는 시간보다 살짝 짧게: 빠지기 전에 다 접힌다
-    duration: SampleData.checkLinger - const Duration(milliseconds: 50),
+    duration: AppData.checkLinger - const Duration(milliseconds: 50),
   );
   late final _fold = CurvedAnimation(
     parent: _c,
